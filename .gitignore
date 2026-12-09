@@ -1,0 +1,6 @@
+.env
+.env.local
+.vercel
+import.sql
+backups/
+.DS_Store
