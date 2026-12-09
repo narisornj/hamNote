@@ -5,6 +5,11 @@
 import json, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gen_seed import uid, q, n
+import re, hashlib
+UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+def ident(kind, v):
+    """รหัสแบบ UUID (ไฟล์สำรองรุ่นใหม่) ใช้ตามเดิม รหัสเก่า (m3, a1, เลขรัน) แปลงเป็น uuid5"""
+    return v if isinstance(v, str) and UUID.match(v) else uid(kind, v)
 
 def main(path):
     d = json.load(open(path, encoding='utf-8'))
@@ -12,7 +17,7 @@ def main(path):
     out = ['begin;']
     menu_ids = {}
     for i, m in enumerate(d.get('menu', [])):
-        mid = uid('menu', m['id']); menu_ids[m['id']] = mid
+        mid = ident('menu', m['id']); menu_ids[m['id']] = mid
         out.append(f"insert into public.menu_items (id, category, name, price_hot, price_ice, recommended, active, cost, sort) values "
                    f"('{mid}', {q(m['cat'])}, {q(m['name'])}, {n(m.get('hot'))}, {n(m.get('ice'))}, {str(bool(m.get('rec'))).lower()}, "
                    f"{str(m.get('active', True)).lower()}, {n(m.get('cost'))}, {(i+1)*10}) "
@@ -20,7 +25,7 @@ def main(path):
                    "price_ice=excluded.price_ice, recommended=excluded.recommended, active=excluded.active, cost=excluded.cost, sort=excluded.sort;")
     addon_ids = {}
     for i, a in enumerate(d.get('addons', [])):
-        aid = uid('addon', a['id']); addon_ids[a['id']] = aid
+        aid = ident('addon', a['id']); addon_ids[a['id']] = aid
         out.append(f"insert into public.addons (id, name, price, cost, special, sort) values ('{aid}', {q(a['name'])}, {a['price']}, {n(a.get('cost'))}, "
                    f"{str(bool(a.get('special'))).lower()}, {(i+1)*10}) on conflict (id) do update set name=excluded.name, price=excluded.price, "
                    "cost=excluded.cost, special=excluded.special, sort=excluded.sort;")
@@ -37,7 +42,7 @@ def main(path):
         adds = ','.join(f"'{addon_ids[a]}'" for a in o.get('addons', []) if a in addon_ids)
         t = f"'{o['time']}'" if o.get('time') else 'null'
         out.append("insert into public.orders (id, sale_date, bill_id, item_id, temp, sweetness, addon_ids, qty, customer, note, pay, discount, price, cost, order_time) values "
-                   f"('{uid('order', o['id'])}', '{o['date']}', '{uid('bill', o['bill'])}', '{menu_ids[o['item']]}', {q(o['temp'])}, {q(o['sweet'])}, "
+                   f"('{ident('order', o['id'])}', '{o['date']}', '{ident('bill', o['bill'])}', '{menu_ids[o['item']]}', {q(o['temp'])}, {q(o['sweet'])}, "
                    f"array[{adds}]::uuid[], {o['qty']}, {q(o.get('cust',''))}, {q(o.get('note',''))}, {q(o.get('pay','cash'))}, {o.get('disc',0)}, {o['price']}, {n(o.get('cost'))}, {t}) "
                    "on conflict (id) do update set sale_date=excluded.sale_date, bill_id=excluded.bill_id, item_id=excluded.item_id, temp=excluded.temp, "
                    "sweetness=excluded.sweetness, addon_ids=excluded.addon_ids, qty=excluded.qty, customer=excluded.customer, note=excluded.note, pay=excluded.pay, "

@@ -74,15 +74,16 @@ var WEIGHTS=[3,1.5,14,3,3,8,12,6,6,3,1, 7,6,10,5,6,3,4,8,1.5, 8,6,4,5,5,4,1];
 var ADDONS0=[{id:'a1',name:'Shot',price:20,cost:8},{id:'a2',name:'Matcha',price:20,cost:12},{id:'a3',name:'Oat Milk',price:0,cost:8},{id:'a4',name:'Honey',price:10,cost:3},
  {id:'a5',name:'Brown Sugar',price:10,cost:2},{id:'a6',name:'Soda',price:10,cost:3},{id:'a7',name:'Chocolate crack crack',price:20,cost:10,special:true}];
 
-var S={orders:[],menu:[],addons:[],days:{},nextId:1,nextBill:1,lastBackup:null,lastPay:'cash',
+var LEGACY={"m1": "6bbb8ae9-c2d3-5105-8039-bd3f597c4b29", "m2": "bd171fb0-612d-533f-b20b-41de0b0ebd09", "m3": "aaeb99dc-d0fe-5324-9a27-931576bd79f0", "m4": "720e0310-6696-51bf-9a5d-e846b6a097b2", "m5": "baaa6a0b-fd23-50be-b8fe-baee9f27bb8a", "m6": "ae411d68-2a07-583a-9c59-555da3980815", "m7": "329a9fb1-2964-5771-921e-e984a64f7493", "m8": "b3e07d55-0f14-593f-8eb5-ad02a682f215", "m9": "4be0f0f3-b729-5438-a5b8-e61015324c9c", "m10": "28c2bd29-43e3-5180-b523-1fb03cafd741", "m11": "643b2f72-fe25-5f03-a00f-af664d49e37d", "m12": "f57a5cfc-02bd-5b5e-a2ce-3951fa6b0d13", "m13": "44a90416-4420-51a1-a055-883a7e4adb5b", "m14": "5f3a0e53-c647-5ad7-8ab8-6e98885b3e82", "m15": "372480e9-03a2-5a6d-a764-7355da3e347a", "m16": "325b3cad-6461-5f46-9c95-a2f8f097a56b", "m17": "d14aed55-6a76-51b9-909e-dda7f796c718", "m18": "a91fbfbe-ec8b-5460-855a-796564c04891", "m19": "6ac168d5-4419-5288-b78e-b1327135418b", "m20": "89b251fd-54cb-59a3-a07a-7cb8bcb2c881", "m21": "722edb59-db6e-5428-9515-220d4459ed55", "m22": "110e8a7d-7f58-5828-a0be-013aa5c8bdf4", "m23": "5b54aada-20ff-594c-ac5d-3b887b1564dc", "m24": "cb3d3623-26f0-5018-a7af-c172513cc2c6", "m25": "37801316-7be6-5347-8b69-9fde770d0fcf", "m26": "3cce8456-b3ce-5708-b0fb-9e1763386b97", "m27": "1349a364-71d8-549a-bd84-0eded539f2b8", "a1": "e0c98881-289a-5a24-a6b4-b48b7bfa5cf2", "a2": "2a448a66-a3e6-523c-b951-2d1c94560b06", "a3": "1b46b5f2-dda4-54cd-a906-b8cb33c1765f", "a4": "0191d98e-73fc-5804-a5e8-6af7c2174c43", "a5": "a0b1969e-89ff-57eb-b558-43b1210fea01", "a6": "1635fb24-1e91-526b-a66f-14f31fb47e79", "a7": "4438ab67-35fe-5aec-a274-aee76ea23d47"};
+var S={orders:[],menu:[],addons:[],days:{},lastBackup:null,lastPay:'cash',
   workDate:todayStr(),screen:'record',cat:'coffee',sheet:false,backfill:false,lastDel:null,pendingImport:null,wipeAsk:false,saveErr:false,
   rep:{mode:'month',key:'',detail:false}};
 var F=null, MAP={}, AMAP={};
 
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function buildDemo(){
-  var menu=MENU0.map(function(r,i){return {id:'m'+(i+1),cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:r[5]}});
-  var addons=ADDONS0.map(function(a){return Object.assign({},a)});
+  var menu=MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:r[5]}});
+  var addons=ADDONS0.map(function(a){return Object.assign({},a,{id:LEGACY[a.id]})});
   var amap={};addons.forEach(function(a){amap[a.id]=a});
   var r=rng(2026);
   function pick(arr,w){var s=sum(w)*r(),i=0;for(;i<arr.length-1;i++){s-=w[i];if(s<0)break}return arr[i]}
@@ -124,30 +125,54 @@ function buildDemo(){
   });
   return {orders:orders,menu:menu,addons:addons,days:dayMeta,holidays:Object.assign({},HOL0),nextId:id,nextBill:bill,lastBackup:null,lastPay:'cash'};
 }
-function defaultMenu(){return MENU0.map(function(r,i){return {id:'m'+(i+1),cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}})}
-function defaultAddons(){return ADDONS0.map(function(a){var c=Object.assign({},a);c.cost=null;return c})}
+function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}})}
+function defaultAddons(){return ADDONS0.map(function(a){var c=Object.assign({},a,{id:LEGACY[a.id]});c.cost=null;return c})}
+function hash4(str){var h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
+  for(var i=0,k;i<str.length;i++){k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179)}
+  h1=Math.imul(h3^(h1>>>18),597399067);h2=Math.imul(h4^(h2>>>22),2869860233);h3=Math.imul(h1^(h3>>>17),951274213);h4=Math.imul(h2^(h4>>>19),2716044179);
+  return [(h1^h2^h3^h4)>>>0,(h2^h1)>>>0,(h3^h1)>>>0,(h4^h1)>>>0]}
+function hashUuid(str){var w=hash4(str),h=w.map(function(x){return ('00000000'+x.toString(16)).slice(-8)}).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-a'+h.slice(17,20)+'-'+h.slice(20,32)}
+function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;
+  var h=Array.prototype.map.call(b,function(x){return ('0'+x.toString(16)).slice(-2)}).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
+function ordCmp(a,b){return (a.ts||0)-(b.ts||0)||(a.id<b.id?-1:a.id>b.id?1:0)}
+/* รหัสรุ่นเก่า (เลขรัน, m1, a1) -> UUID แบบคงที่ เพื่อรองรับข้อมูลและไฟล์สำรองเก่า */
+function migrateIds(d){var ch=false;
+  (d.menu||[]).forEach(function(m){if(LEGACY[m.id]){m.id=LEGACY[m.id];ch=true}});
+  (d.addons||[]).forEach(function(a){if(LEGACY[a.id]){a.id=LEGACY[a.id];ch=true}});
+  (d.orders||[]).forEach(function(o,i){
+    if(LEGACY[o.item]){o.item=LEGACY[o.item];ch=true}
+    o.addons=o.addons.map(function(a){if(LEGACY[a]){ch=true;return LEGACY[a]}return a});
+    if(typeof o.bill==='number'){o.bill=hashUuid('legacy-bill:'+o.bill);ch=true}
+    if(typeof o.id==='number'){o.ts=o.ts||(Date.parse(o.date+'T00:00:00')+o.id);o.id=hashUuid('legacy-order:'+o.id+':'+o.date+':'+o.item);ch=true}
+    if(o.bill==null)o.bill=o.id;
+    if(o.ts==null){o.ts=Date.parse(o.date+'T00:00:00')+i;ch=true}
+  });
+  return ch}
 function normalizeState(d){
   var m=d.meta||d;
   var orders=(d.orders||[]).map(function(o){o.addons=o.addons||[];o.pay=o.pay||'cash';o.disc=o.disc||0;o.qty=o.qty||1;o.bill=o.bill==null?o.id:o.bill;if(o.cost===undefined)o.cost=null;return o});
-  var maxId=orders.reduce(function(a,o){return Math.max(a,o.id)},0),maxBill=orders.reduce(function(a,o){return Math.max(a,o.bill)},0);
-  return {orders:orders,menu:d.menu&&d.menu.length?d.menu:defaultMenu(),addons:d.addons&&d.addons.length?d.addons:defaultAddons(),
-    days:d.days||{},holidays:d.holidays||HOL0,nextId:Math.max(m.nextId||1,maxId+1),nextBill:Math.max(m.nextBill||1,maxBill+1),
-    lastBackup:m.lastBackup||null,lastPay:m.lastPay||'cash'};
+  var out={orders:orders,menu:d.menu&&d.menu.length?d.menu:defaultMenu(),addons:d.addons&&d.addons.length?d.addons:defaultAddons(),
+    days:d.days||{},holidays:d.holidays||HOL0,lastBackup:m.lastBackup||null,lastPay:m.lastPay||'cash'};
+  out.migrated=migrateIds(out);
+  return out;
 }
 function applyState(d){
   d=normalizeState(d);
-  S.orders=d.orders;S.menu=d.menu;S.addons=d.addons;S.days=d.days;S.nextId=d.nextId;S.nextBill=d.nextBill;S.lastBackup=d.lastBackup;S.lastPay=d.lastPay;
+  S.orders=d.orders;S.menu=d.menu;S.addons=d.addons;S.days=d.days;S.lastBackup=d.lastBackup;S.lastPay=d.lastPay;S.migrated=d.migrated;
   HOL=Object.assign({},d.holidays);refreshMaps();
 }
 function refreshMaps(){MAP={};S.menu.forEach(function(m){MAP[m.id]=m});AMAP={};S.addons.forEach(function(a){AMAP[a.id]=a})}
-function kvSnapshot(){return {menu:S.menu,addons:S.addons,days:S.days,holidays:HOL,meta:{nextId:S.nextId,nextBill:S.nextBill,lastBackup:S.lastBackup,lastPay:S.lastPay}}}
-function snapshot(){var k=kvSnapshot();return {app:'hampresso',version:3,exportedAt:new Date().toISOString(),orders:S.orders,menu:k.menu,addons:k.addons,days:k.days,holidays:k.holidays,meta:k.meta}}
+function kvSnapshot(){return {menu:S.menu,addons:S.addons,days:S.days,holidays:HOL,meta:{lastBackup:S.lastBackup,lastPay:S.lastPay},sync:persistSync(),outbox:S.outbox}}
+function snapshot(){var k=kvSnapshot();return {app:'hampresso',version:4,exportedAt:new Date().toISOString(),orders:S.orders,menu:k.menu,addons:k.addons,days:k.days,holidays:k.holidays,meta:k.meta}}
 function persist(){var k=kvSnapshot();DB.write(function(os,kv){Object.keys(k).forEach(function(key){kv.put(k[key],key)})})}
 function hasDemo(){return S.orders.some(function(o){return o.demo})}
 function loadDemo(){
   if(S.orders.length){toast('ต้องไม่มีรายการจริงอยู่ จึงจะโหลดข้อมูลตัวอย่างได้');return false}
-  var d=buildDemo();
-  S.orders=d.orders;S.days=Object.assign({},S.days,d.days);S.nextId=d.nextId;S.nextBill=d.nextBill;
+  var d=buildDemo();migrateIds(d);
+  S.orders=d.orders;S.days=Object.assign({},S.days,d.days);
   DB.write(function(os){d.orders.forEach(function(o){os.put(o)})});persist();
   S.workDate='2026-12-06';S.rep={mode:'month',key:'2026-12',detail:false};return true;
 }
@@ -168,12 +193,170 @@ function pickDefaultDay(){
 function fixRep(){var o=repOptions(),r=S.rep;
   if(r.mode==='day'&&o.days.indexOf(r.key)<0)r.key=o.days[o.days.length-1]||'';
   if(r.mode==='month'&&o.months.indexOf(r.key)<0)r.key=o.months[o.months.length-1]||''}
+
+/* ---------- ซิงค์กับ Supabase (REST ตรง ๆ ไม่ใช้ไลบรารี) ใช้แบบออฟไลน์ก่อน: จดในเครื่องเสมอ แล้วส่งขึ้นเมื่อมีเน็ต ---------- */
+var CFG=window.HAMPRESSO_CONFIG||{};
+var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
+S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',emailDraft:'',busy:null,again:false,timer:null};
+S.outbox={orders:{},days:{},cfg:null};
+function stamp(){return Date.now()*1000+(SEQ++%1000)}
+function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
+function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
+function signedIn(){return SYNC_ON&&!!S.sync.session}
+function markOrder(id,k){if(!SYNC_ON)return;S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
+function markDay(date){if(!SYNC_ON)return;S.outbox.days[date]=stamp();saveOutbox();scheduleSync(1500)}
+function cfgChanged(){persist();if(!SYNC_ON)return;S.outbox.cfg=stamp();saveOutbox();scheduleSync(2500)}
+function markAllLocal(){if(!SYNC_ON)return;
+  S.orders.forEach(function(o){if(!o.demo)S.outbox.orders[o.id]={k:'put',n:stamp()}});
+  Object.keys(S.days).forEach(function(d){if(!S.days[d].demo)S.outbox.days[d]=stamp()});saveOutbox();scheduleSync(800)}
+function pendingCount(){return Object.keys(S.outbox.orders).length+Object.keys(S.outbox.days).length+(S.outbox.cfg?1:0)}
+function typing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+function scheduleSync(ms){if(!signedIn())return;clearTimeout(S.sync.timer);S.sync.timer=setTimeout(function(){syncNow()},ms);renderSyncBadge()}
+function isNetErr(e){return e instanceof TypeError&&/fetch|network|load failed|internet/i.test(String(e.message))}
+function thaiAuthErr(e){var m=String(e&&e.message||e);
+  if(/Invalid login/i.test(m))return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if(isNetErr(e))return 'ต่อเน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
+  return m.slice(0,160)}
+
+function authFetch(path,body){
+  return fetch(CFG.supabaseUrl+'/auth/v1/'+path,{method:'POST',headers:{apikey:CFG.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
+    return r.json().then(function(j){if(!r.ok){var e=new Error(j.error_description||j.msg||j.message||('HTTP '+r.status));e.status=r.status;throw e}return j})})}
+function setSession(j){S.sync.session={access:j.access_token,refresh:j.refresh_token,exp:j.expires_at?j.expires_at*1000:Date.now()+(j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||(S.sync.session&&S.sync.session.uid),email:(j.user&&j.user.email)||(S.sync.session&&S.sync.session.email)}}
+function authLost(){S.sync.session=null;S.sync.role=null;saveOutbox();var e=new Error('auth');e.auth=true;return e}
+function ensureToken(force){var s=S.sync.session;if(!s)return Promise.reject(authLost());
+  if(!force&&s.exp-Date.now()>60000)return Promise.resolve(s.access);
+  if(!refreshing)refreshing=authFetch('token?grant_type=refresh_token',{refresh_token:s.refresh}).then(function(j){setSession(j);saveOutbox();return S.sync.session.access},function(e){
+    if(e.status>=400&&e.status<500)throw authLost();throw e}).then(function(v){refreshing=null;return v},function(e){refreshing=null;throw e});
+  return refreshing}
+function rest(method,path,body,prefer,retried){
+  return ensureToken().then(function(tok){
+    var h={apikey:CFG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'};if(prefer)h.Prefer=prefer;
+    return fetch(CFG.supabaseUrl+'/rest/v1/'+path,{method:method,headers:h,body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){
+      if(r.status===401&&!retried)return ensureToken(true).then(function(){return rest(method,path,body,prefer,true)});
+      if(r.status===401)throw authLost();
+      return r.text().then(function(t){if(!r.ok)throw new Error(r.status+' '+t.slice(0,160));return t?JSON.parse(t):null})})})}
+function fetchRole(){return rest('GET','members?select=role&user_id=eq.'+S.sync.session.uid).then(function(rows){
+  if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ยังไม่ได้เป็นสมาชิกของร้าน ให้เจ้าของเพิ่มสิทธิ์ก่อน')}
+  S.sync.role=rows[0].role})}
+function signIn(email,pw){
+  return authFetch('token?grant_type=password',{email:email,password:pw}).then(function(j){setSession(j);return fetchRole()}).then(function(){
+    if(S.sync.since==null)markAllLocal();saveOutbox();S.sync.state='idle';scheduleSync(200)})}
+
+function chunk(a,n){var o=[];for(var i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
+function orderRow(o){return {id:o.id,sale_date:o.date,bill_id:o.bill,item_id:o.item,temp:o.temp,sweetness:o.sweet,addon_ids:o.addons,qty:o.qty,customer:o.cust||'',note:o.note||'',
+  pay:o.pay,discount:o.disc||0,price:o.price,cost:o.cost==null?null:o.cost,order_time:o.time||null,created_at:new Date(o.ts||Date.now()).toISOString(),deleted_at:null}}
+function localOrder(r){return {id:r.id,date:r.sale_date,bill:r.bill_id,item:r.item_id,temp:r.temp,sweet:r.sweetness,addons:r.addon_ids||[],qty:r.qty,cust:r.customer||'',note:r.note||'',
+  pay:r.pay,disc:r.discount||0,price:r.price,cost:r.cost==null?null:r.cost,time:r.order_time?String(r.order_time).slice(0,5):null,ts:Date.parse(r.created_at)}}
+function sameOrder(a,b){return ['date','bill','item','temp','sweet','qty','cust','note','pay','disc','price','cost','time'].every(function(k){return a[k]===b[k]})&&a.addons.join()===b.addons.join()}
+
+function pushAll(){
+  var ob=S.outbox,byId={};S.orders.forEach(function(o){byId[o.id]=o});
+  var puts=[],dels=[],snap={};
+  Object.keys(ob.orders).forEach(function(id){var e=ob.orders[id];snap[id]=e.n;
+    if(e.k==='del')dels.push(id);else if(byId[id])puts.push(byId[id]);else delete ob.orders[id]});
+  function done(id){if(ob.orders[id]&&ob.orders[id].n===snap[id])delete ob.orders[id]}
+  var p=Promise.resolve();
+  chunk(puts,200).forEach(function(c){p=p.then(function(){return rest('POST','orders?on_conflict=id',c.map(orderRow),'resolution=merge-duplicates,return=minimal').then(function(){c.forEach(function(o){done(o.id)})})})});
+  chunk(dels,100).forEach(function(c){p=p.then(function(){return rest('PATCH','orders?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal').then(function(){c.forEach(done)})})});
+  var dates=Object.keys(ob.days);
+  if(dates.length){var dsnap={};dates.forEach(function(d){dsnap[d]=ob.days[d]});
+    p=p.then(function(){return rest('POST','sale_days?on_conflict=sale_date',dates.map(function(d){return {sale_date:d,tags:(S.days[d]&&S.days[d].tags)||[]}}),'resolution=merge-duplicates,return=minimal').then(function(){dates.forEach(function(d){if(ob.days[d]===dsnap[d])delete ob.days[d]})})})}
+  if(ob.cfg){var cn=ob.cfg;
+    if(S.sync.role!=='owner')ob.cfg=null;
+    else p=p.then(function(){
+      return rest('POST','menu_items?on_conflict=id',S.menu.map(function(m,i){return {id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
+    }).then(function(){
+      return rest('POST','addons?on_conflict=id',S.addons.map(function(a,i){return {id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
+    }).then(function(){var hd=Object.keys(HOL);
+      var up=hd.length?rest('POST','holidays?on_conflict=holiday_date',hd.map(function(k){return {holiday_date:k,name:HOL[k]}}),'resolution=merge-duplicates,return=minimal'):Promise.resolve();
+      return up.then(function(){return rest('DELETE',hd.length?'holidays?holiday_date=not.in.('+hd.join(',')+')':'holidays?holiday_date=gte.1900-01-01',undefined,'return=minimal')})
+    }).then(function(){if(ob.cfg===cn)ob.cfg=null})}
+  return p.then(function(){saveOutbox()})}
+
+function pullPaged(table,since){var out=[],limit=1000;
+  function next(cur){var q=table+'?select=*&order=updated_at.asc&limit='+limit+(cur?'&updated_at=gte.'+encodeURIComponent(cur):'');
+    return rest('GET',q).then(function(rows){out=out.concat(rows);if(rows.length<limit)return out;var last=rows[rows.length-1].updated_at;return last===cur?out:next(last)})}
+  return next(since)}
+function pullConfig(first){
+  return Promise.all([rest('GET','menu_items?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','addons?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','holidays?select=*')]).then(function(r){
+    var before=JSON.stringify([S.menu,S.addons,HOL]),keep=false;
+    if(r[0].length){
+      S.menu=r[0].map(function(x){var n={id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost};
+        var l=MAP[x.id];if(first&&S.sync.role==='owner'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
+      S.addons=r[1].map(function(x){var n={id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active};
+        var l=AMAP[x.id];if(first&&S.sync.role==='owner'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
+      var h={};r[2].forEach(function(x){h[x.holiday_date]=x.name});HOL=h;refreshMaps();persist();
+      if(keep){S.outbox.cfg=stamp();saveOutbox()}}
+    return before!==JSON.stringify([S.menu,S.addons,HOL])})}
+function pullAll(){
+  var first=S.sync.since==null,since=S.sync.since||{},changed=false,newO=since.o||null,newD=since.d||null;
+  var cfgP=S.outbox.cfg?Promise.resolve(false):pullConfig(first);
+  return cfgP.then(function(c){changed=c;return pullPaged('orders',since.o)}).then(function(rows){
+    var byId={};S.orders.forEach(function(o,i){byId[o.id]=i});
+    rows.forEach(function(r){if(!newO||r.updated_at>newO)newO=r.updated_at;
+      if(S.outbox.orders[r.id])return;
+      var i=byId[r.id];
+      if(r.deleted_at){if(i!==undefined&&S.orders[i]){S.orders[i]=null;DB.delOrder(r.id);changed=true}return}
+      var o=localOrder(r);if(!MAP[o.item])return;
+      if(i!==undefined&&S.orders[i]){if(!sameOrder(S.orders[i],o)){o.ts=S.orders[i].ts||o.ts;S.orders[i]=o;DB.putOrder(o);changed=true}}
+      else{byId[r.id]=S.orders.length;S.orders.push(o);DB.putOrder(o);changed=true}});
+    S.orders=S.orders.filter(Boolean);
+    return pullPaged('sale_days',since.d)}).then(function(rows){
+    rows.forEach(function(r){if(!newD||r.updated_at>newD)newD=r.updated_at;
+      if(S.outbox.days[r.sale_date])return;var cur=S.days[r.sale_date];
+      if(r.tags&&r.tags.length){if(!cur||cur.tags.join()!==r.tags.join()){S.days[r.sale_date]={tags:r.tags.slice()};changed=true}}
+      else if(cur){delete S.days[r.sale_date];changed=true}});
+    S.sync.since={o:newO||'1970-01-01T00:00:00+00:00',d:newD||'1970-01-01T00:00:00+00:00'};
+    persist();return changed})}
+
+function syncNow(manual){
+  if(!signedIn())return Promise.resolve();
+  if(hasDemo()){S.sync.state='err';S.sync.err='ลบข้อมูลตัวอย่างก่อน จึงจะซิงค์ได้';renderSyncBadge();return Promise.resolve()}
+  if(S.sync.busy){S.sync.again=true;return S.sync.busy}
+  if(navigator.onLine===false){S.sync.state='offline';renderSyncBadge();return Promise.resolve()}
+  S.sync.state='busy';S.sync.err='';renderSyncBadge();
+  var changed=false;
+  S.sync.busy=pushAll().then(function(){return pullAll()}).then(function(c){changed=c;S.sync.state='ok';S.sync.last=new Date().toISOString();saveOutbox()}).catch(function(e){
+    if(e&&e.auth){S.sync.state='off';S.sync.err='';S.sync.loginErr='หมดอายุการเข้าสู่ระบบ ให้เข้าสู่ระบบใหม่ (ข้อมูลในเครื่องยังอยู่ และรอส่งต่อหลังเข้าสู่ระบบ)'}
+    else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline'}
+    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160)}
+    manual&&S.sync.state==='err'&&toast('ซิงค์ไม่สำเร็จ: '+S.sync.err);
+  }).then(function(){S.sync.busy=null;
+    if(!typing()&&(changed||S.screen==='settings'))render();else renderSyncBadge();
+    if(S.sync.again){S.sync.again=false;scheduleSync(500)}});
+  return S.sync.busy}
+
+function syncLabel(){var s=S.sync,n=pendingCount();
+  if(s.state==='busy')return 'กำลังซิงค์...';
+  if(s.state==='offline')return 'ออฟไลน์'+(n?' · รอส่ง '+n:'');
+  if(s.state==='err')return 'ซิงค์ไม่สำเร็จ';
+  return n?'รอส่ง '+n+' รายการ':'ซิงค์แล้ว'}
+function renderSyncBadge(){var b=document.getElementById('syncbadge');if(!b)return;
+  b.hidden=!signedIn();if(b.hidden)return;
+  b.textContent='☁ '+syncLabel();b.className='syncbadge '+(S.sync.state==='err'?'err':S.sync.state==='offline'||pendingCount()?'wait':'ok')}
+function syncCard(){
+  if(!SYNC_ON)return '';var s=S.sync;
+  if(!s.session)return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p class="note" style="margin:0 0 10px">ไม่บังคับ แอปจดและทำรายงานได้ตามปกติโดยไม่ต้องเข้าสู่ระบบ เข้าสู่ระบบเมื่ออยากให้ทุกเครื่องเห็นข้อมูลเดียวกันและมีข้อมูลสำรองบนคลาวด์ (บัญชีที่เจ้าของร้านสร้างให้)</p>'+
+    '<div class="fld"><label for="sync-email">อีเมล</label><input type="email" id="sync-email" autocomplete="username" value="'+esc(s.emailDraft||'')+'"></div>'+
+    '<div class="fld"><label for="sync-pw">รหัสผ่าน</label><input type="password" id="sync-pw" autocomplete="current-password"></div>'+
+    (s.loginErr?'<p class="note" style="color:var(--bad);margin:6px 0">'+esc(s.loginErr)+'</p>':'')+
+    '<button class="btn small" data-act="signin"'+(s.state==='busy'?' disabled':'')+'>'+(s.state==='busy'?'กำลังเข้าสู่ระบบ...':'เข้าสู่ระบบ')+'</button></section>';
+  var n=pendingCount();
+  return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p style="margin:0 0 4px"><b>'+esc(s.session.email||'')+'</b> · '+(s.role==='owner'?'เจ้าของ':'ผู้ช่วย')+'</p>'+
+    '<p class="note" style="margin:0 0 10px">สถานะ: '+esc(syncLabel())+(s.state==='err'&&s.err?' ('+esc(s.err)+')':'')+(s.last?' · ล่าสุด '+new Date(s.last).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'')+
+    (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='owner'?'<br>ผู้ช่วยแก้ราคา/ต้นทุนไม่ได้ ค่าที่แก้ในเครื่องจะกลับไปเป็นตามที่เจ้าของตั้ง':'')+'</p>'+
+    '<div class="chips"><button class="btn small" data-act="syncnow">ซิงค์ตอนนี้</button><button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'}
 function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
     else{applyState({});persist()}
+    if(d.kv&&d.kv.outbox)S.outbox=d.kv.outbox;
+    if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null}
+    if(S.migrated)DB.replaceAll(S.orders,kvSnapshot());
+    S.sync.state=signedIn()?'idle':'off';
     S.workDate=pickDefaultDay();fixRep();render();
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+    if(signedIn())scheduleSync(400);
   });
 }
 function download(name,text,type){
@@ -181,8 +364,8 @@ function download(name,text,type){
     document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},4000);return true}catch(e){return false}
 }
 function csvText(){
-  var rows=['date,bill,time,menu,category,temp,sweetness,addons,qty,customer,payment,discount,price,cost,note'].concat(S.orders.slice().sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:x.id-y.id}).map(function(o){var mm=MAP[o.item]||{name:'',cat:''};
-    return [o.date,o.bill,o.time||'',mm.name,mm.cat,o.temp,o.sweet,o.addons.map(function(i){return AMAP[i]?AMAP[i].name:''}).join('+'),o.qty,o.cust,o.pay,o.disc||0,o.price,o.cost==null?'':o.cost,o.note].map(csvCell).join(',')}));
+  var rows=['date,bill,time,menu,category,temp,sweetness,addons,qty,customer,payment,discount,price,cost,note'].concat(S.orders.slice().sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:ordCmp(x,y)}).map(function(o){var mm=MAP[o.item]||{name:'',cat:''};
+    return [o.date,billNo(o),o.time||'',mm.name,mm.cat,o.temp,o.sweet,o.addons.map(function(i){return AMAP[i]?AMAP[i].name:''}).join('+'),o.qty,o.cust,o.pay,o.disc||0,o.price,o.cost==null?'':o.cost,o.note].map(csvCell).join(',')}));
   return '﻿'+rows.join('\r\n');
 }
 function openDays(){
@@ -191,7 +374,7 @@ function openDays(){
   for(var i=0;i<640;i++){var s=ds(d);if(isOpenDay(s))set[s]=1;d.setDate(d.getDate()+1)}
   return Object.keys(set).sort();
 }
-function dayOrders(date){return S.orders.filter(function(o){return o.date===date}).sort(function(a,b){return a.id-b.id})}
+function dayOrders(date){return S.orders.filter(function(o){return o.date===date}).sort(ordCmp)}
 function dayBills(date){var seen=[];dayOrders(date).forEach(function(o){if(seen.indexOf(o.bill)<0)seen.push(o.bill)});return seen}
 function billNo(o){return dayBills(o.date).indexOf(o.bill)+1}
 function billLines(o){return S.orders.filter(function(x){return x.date===o.date&&x.bill===o.bill})}
@@ -499,13 +682,14 @@ function viewSettings(){
    (pi?'<div class="banner" style="margin-top:10px"><p>ไฟล์ '+esc(pi.name)+' มี '+pi.n+' รายการ นำเข้าแล้วข้อมูลในเครื่องนี้จะถูกแทนที่ทั้งหมด</p><button class="btn small" data-act="doimport">แทนที่ข้อมูลเดิม</button><button class="btn ghost small" data-act="cancelimport">ยกเลิก</button></div>':'')+'</section>';
   var dm=hasDemo()?'<button class="btn ghost small" data-act="cleardemo">ลบข้อมูลตัวอย่าง</button>':(S.orders.length?'<p class="note" style="margin:0">โหลดข้อมูลตัวอย่างได้เมื่อยังไม่มีรายการจริง</p>':'<button class="btn ghost small" data-act="loaddemo">โหลดข้อมูลตัวอย่าง</button>');
   var reset='<section class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><svg class="mascot" aria-hidden="true"><use href="#bun"/></svg><div style="flex:1;min-width:200px"><b>ข้อมูลตัวอย่าง</b><p class="note" style="margin:2px 0 8px">ไว้ลองดูรายงาน ลบทิ้งได้โดยไม่กระทบรายการจริง</p>'+dm+'</div></div>'+
-   '<div style="margin-top:16px;border-top:1.5px dashed var(--line);padding-top:12px"><b>ล้างข้อมูลทั้งหมด</b><p class="note" style="margin:2px 0 8px">ลบรายการขาย เมนูที่แก้ ต้นทุน และวันหยุดที่เพิ่มเอง กลับไปเริ่มใหม่ ควรดาวน์โหลดไฟล์สำรองก่อน</p><button class="btn ghost small" data-act="wipe">'+(S.wipeAsk?'กดอีกครั้งเพื่อล้างทั้งหมด':'ล้างข้อมูลทั้งหมด')+'</button></div></section>';
-  return backupBanner()+'<div class="card"><div style="display:flex;gap:10px;align-items:center"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><p style="margin:0">เมนูและตั้งค่า: ปิด "ขายอยู่" เมื่อของหมด เมนูจะหายจากหน้าจดแต่ยังอยู่ในรายงาน ราคาที่แก้ไม่กระทบยอดเก่า ต้นทุนที่กรอกใช้คำนวณกำไรของรายการที่จดหลังจากนี้</p></div></div><div class="grid2">'+secs+ad+hol+bk+'</div>'+reset;
+   '<div style="margin-top:16px;border-top:1.5px dashed var(--line);padding-top:12px"><b>ล้างข้อมูลทั้งหมด</b><p class="note" style="margin:2px 0 8px">ลบรายการขาย เมนูที่แก้ ต้นทุน และวันหยุดที่เพิ่มเองในเครื่องนี้ กลับไปเริ่มใหม่ (ข้อมูลบนคลาวด์ไม่ถูกลบ ถ้าเปิดซิงค์อยู่ ข้อมูลจะถูกดึงกลับมา) ควรดาวน์โหลดไฟล์สำรองก่อน</p><button class="btn ghost small" data-act="wipe">'+(S.wipeAsk?'กดอีกครั้งเพื่อล้างทั้งหมด':'ล้างข้อมูลทั้งหมด')+'</button></div></section>';
+  return backupBanner()+syncCard()+'<div class="card"><div style="display:flex;gap:10px;align-items:center"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><p style="margin:0">เมนูและตั้งค่า: ปิด "ขายอยู่" เมื่อของหมด เมนูจะหายจากหน้าจดแต่ยังอยู่ในรายงาน ราคาที่แก้ไม่กระทบยอดเก่า ต้นทุนที่กรอกใช้คำนวณกำไรของรายการที่จดหลังจากนี้</p></div></div><div class="grid2">'+secs+ad+hol+bk+'</div>'+reset;
 }
 
 function render(){
   renderNav();renderBubble();
   var b=document.getElementById('demobadge');if(b)b.hidden=!hasDemo();
+  renderSyncBadge();
   var v=document.getElementById('view');
   var warn=(!DB.ok||S.saveErr)?'<div class="banner"><p>เบราว์เซอร์นี้บันทึกข้อมูลถาวรไม่ได้ (อาจเปิดแบบส่วนตัว) ข้อมูลจะหายเมื่อปิดหน้านี้ ควรดาวน์โหลดไฟล์สำรองบ่อย ๆ</p></div>':'';
   v.innerHTML=warn+(S.screen==='record'?viewRecord():S.screen==='today'?viewToday():S.screen==='reports'?viewReports():viewSettings());
@@ -540,16 +724,16 @@ document.addEventListener('click',function(e){
     else{for(var j=0;j<days.length;j++){if(days[j]>w){t=days[j];break}}}
     if(t)setDay(t);return}
   if(a==='tag'){var dm=S.days[S.workDate]||(S.days[S.workDate]={tags:[]});var ix=dm.tags.indexOf(v);if(ix>=0)dm.tags.splice(ix,1);else dm.tags.push(v);
-    if(!dm.tags.length)delete S.days[S.workDate];persist();render();return}
+    if(!dm.tags.length)delete S.days[S.workDate];persist();markDay(S.workDate);render();return}
   if(a==='backfill'){S.backfill=!S.backfill;render();return}
   if(a==='cat'){S.cat=v;render();return}
   if(a==='pick'){F=newForm(id);S.sheet=true;render();return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
-  if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===Number(id)})[0];
+  if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===id})[0];
     if(eo&&MAP[eo.item]){F=newForm(eo.item,{temp:eo.temp,sweet:eo.sweet,addons:eo.addons,qty:eo.qty,cust:eo.cust,note:eo.note,pay:eo.pay});
       F.disc=eo.disc||0;F.editId=eo.id;F.orig=eo;F.origKey=coreKey(F);F.time=eo.time||'';S.screen='record';S.workDate=eo.date;S.sheet=true;render();window.scrollTo(0,0)}return}
-  if(a==='repeat'){var src=S.orders.filter(function(o){return o.id===Number(id)})[0];
+  if(a==='repeat'){var src=S.orders.filter(function(o){return o.id===id})[0];
     if(src&&MAP[src.item]){F=newForm(src.item,{temp:src.temp,sweet:src.sweet,addons:src.addons,qty:src.qty,cust:src.cust,note:src.note,pay:src.pay});S.screen='record';S.sheet=true;render();window.scrollTo(0,0)}return}
   if(a==='closesheet'){S.sheet=false;render();return}
   if(a==='temp'){F.temp=v;render();return}
@@ -566,17 +750,17 @@ document.addEventListener('click',function(e){
     if(F.editId){
       var tg=F.orig;tg.item=F.item;tg.temp=F.temp;tg.sweet=F.sweet;tg.addons=F.addons.slice();tg.qty=F.qty;tg.cust=F.cust.trim();tg.note=F.note.trim();
       tg.pay=F.pay;tg.disc=F.disc||0;tg.price=priceNow;tg.cost=costNow;tg.time=F.time||null;
-      DB.putOrder(tg);toast('แก้ไขแล้ว '+m.name+' ×'+F.qty);F=null;S.sheet=false;render();return}
+      DB.putOrder(tg);markOrder(tg.id,'put');toast('แก้ไขแล้ว '+m.name+' ×'+F.qty);F=null;S.sheet=false;render();return}
     var last=dayOrders(S.workDate).slice(-1)[0];
-    var b=F.addBill&&last?last.bill:S.nextBill++;
+    var b=F.addBill&&last?last.bill:uuid();
     var time=S.backfill?(F.time||null):(S.workDate===todayStr()?hh:null);
-    var line={id:S.nextId++,date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time};
-    S.orders.push(line);S.lastPay=F.pay;DB.putOrder(line);persist();
+    var line={id:uuid(),ts:Date.now(),date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time};
+    S.orders.push(line);S.lastPay=F.pay;DB.putOrder(line);markOrder(line.id,'put');persist();
     toast('บันทึกแล้ว บิล '+billNo(line)+' · '+m.name+' ×'+F.qty);
     F=null;S.sheet=false;render();return}
-  if(a==='del'){var idn=Number(id);var rm=S.orders.filter(function(o){return o.id===idn})[0];
-    if(rm){S.orders=S.orders.filter(function(o){return o.id!==idn});S.lastDel=rm;DB.delOrder(idn);render();toast('ลบรายการแล้ว','เลิกทำ','undo')}return}
-  if(a==='undo'){if(S.lastDel){S.orders.push(S.lastDel);DB.putOrder(S.lastDel);S.lastDel=null;render();toast('เอารายการกลับมาแล้ว')}return}
+  if(a==='del'){var idn=id;var rm=S.orders.filter(function(o){return o.id===idn})[0];
+    if(rm){S.orders=S.orders.filter(function(o){return o.id!==idn});S.lastDel=rm;DB.delOrder(idn);markOrder(idn,'del');render();toast('ลบรายการแล้ว','เลิกทำ','undo')}return}
+  if(a==='undo'){if(S.lastDel){S.orders.push(S.lastDel);DB.putOrder(S.lastDel);markOrder(S.lastDel.id,'put');S.lastDel=null;render();toast('เอารายการกลับมาแล้ว')}return}
   if(a==='copy'){var L=dayOrders(S.workDate),A=agg(L);
     var txt='Hampresso '+fmtDate(S.workDate)+'\nรวม '+A.cups+' แก้ว '+baht(A.rev)+' (โอน '+baht(A.pay.transfer)+')\n'+L.map(function(o,i){return (i+1)+'. '+lineText(o).plain}).join('\n');
     try{navigator.clipboard.writeText(txt).then(function(){toast('คัดลอกสรุปแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
@@ -585,16 +769,22 @@ document.addEventListener('click',function(e){
   if(a==='repdetail'){S.rep.detail=(v==='true');render();return}
   if(a==='addhol'){var hd=document.getElementById('hdate').value,hn=document.getElementById('hname').value.trim();
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
-    HOL[hd]=hn;persist();render();toast('เพิ่มวันหยุดแล้ว');return}
-  if(a==='delhol'){delete HOL[v];persist();render();return}
+    HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
+  if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
+  if(a==='signin'){var em=(document.getElementById('sync-email').value||'').trim(),pw=document.getElementById('sync-pw').value||'';
+    if(!em||!pw){toast('ใส่อีเมลและรหัสผ่านก่อนนะ');return}
+    S.sync.emailDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
+    signIn(em,pw).then(function(){toast('เข้าสู่ระบบแล้ว กำลังซิงค์')},function(err){S.sync.loginErr=thaiAuthErr(err);S.sync.state='off'}).then(function(){render()});return}
+  if(a==='signout'){S.sync.session=null;S.sync.role=null;S.sync.state='off';saveOutbox();render();toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่');return}
+  if(a==='syncnow'){toast('กำลังซิงค์...');syncNow(true);return}
   if(a==='dlbackup'){S.lastBackup=todayStr();persist();var ok=download('hampresso-backup-'+todayStr()+'.json',JSON.stringify(snapshot()),'application/json');toast(ok?'ดาวน์โหลดไฟล์สำรองแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');render();return}
   if(a==='dlcsv'){var ok2=download('hampresso-sales-'+todayStr()+'.csv',csvText(),'text/csv;charset=utf-8');toast(ok2?'ดาวน์โหลดรายการขายแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');return}
   if(a==='cancelimport'){S.pendingImport=null;render();return}
-  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;applyState(pi.d);DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
+  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;applyState(pi.d);markAllLocal();DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
   if(a==='loaddemo'){if(loadDemo()){render();toast('โหลดข้อมูลตัวอย่างแล้ว')}return}
   if(a==='cleardemo'){clearDemo();render();toast('ลบข้อมูลตัวอย่างแล้ว');return}
   if(a==='wipe'){
-    if(S.wipeAsk){S.wipeAsk=false;applyState({});DB.replaceAll([],kvSnapshot());F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
+    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox={orders:{},days:{},cfg:null};S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
     else{S.wipeAsk=true;render()}return}
 });
 document.addEventListener('input',function(e){
@@ -604,10 +794,10 @@ document.addEventListener('input',function(e){
   else if(k==='cust'&&F){F.cust=el.value}
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
-  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));persist()}
-  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));persist()}
-  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);persist()}
-  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);persist()}
+  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
+  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
+  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged()}
+  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged()}
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
@@ -617,10 +807,14 @@ document.addEventListener('change',function(e){
   if(!k)return;
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
-  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;persist()}
+  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged()}
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}
+  if(e.key==='Enter'&&e.target&&e.target.id==='sync-pw'){var b=document.querySelector('[data-act=signin]');if(b)b.click()}});
 
+window.addEventListener('online',function(){scheduleSync(300)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)scheduleSync(300)});
+setInterval(function(){if(!document.hidden&&signedIn())syncNow()},60000);
 init();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 })();

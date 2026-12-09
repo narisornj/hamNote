@@ -4,6 +4,11 @@
 -- ทุกตารางที่ซิงค์มี updated_at และ deleted_at (ลบแบบซ่อน) เพื่อให้เครื่องอื่นดึงเฉพาะที่เปลี่ยนได้
 
 -- ---------- สิทธิ์ผู้ใช้ ----------
+-- ฟังก์ชันตรวจสิทธิ์อยู่ในสคีมา private (ไม่เปิดสู่ REST API)
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
 create table public.members (
   user_id    uuid primary key references auth.users(id) on delete cascade,
   role       text not null check (role in ('owner','staff')),
@@ -11,13 +16,18 @@ create table public.members (
   created_at timestamptz not null default now()
 );
 
-create or replace function public.is_member() returns boolean
+create or replace function private.is_member() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.members where user_id = auth.uid()) $$;
 
-create or replace function public.is_owner() returns boolean
+create or replace function private.is_owner() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.members where user_id = auth.uid() and role = 'owner') $$;
+
+revoke execute on function private.is_member() from public, anon;
+revoke execute on function private.is_owner()  from public, anon;
+grant  execute on function private.is_member() to authenticated;
+grant  execute on function private.is_owner()  to authenticated;
 
 -- ---------- เมนูและ add-on ----------
 create table public.menu_items (
@@ -78,6 +88,7 @@ create index orders_bill_idx      on public.orders (bill_id);
 create index orders_item_idx      on public.orders (item_id);
 create index orders_customer_idx  on public.orders (customer) where customer <> '' and deleted_at is null;
 create index orders_updated_idx   on public.orders (updated_at);
+create index orders_created_by_idx on public.orders (created_by);
 
 -- ---------- ข้อมูลรายวัน (ฝนตก อีเวนต์ ฯลฯ) และวันหยุด ----------
 create table public.sale_days (
@@ -95,7 +106,7 @@ create table public.holidays (
 
 -- ---------- updated_at อัตโนมัติ ----------
 create or replace function public.touch_updated_at() returns trigger
-language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+language plpgsql set search_path = public as $$ begin new.updated_at = now(); return new; end $$;
 
 create trigger t_menu_items before update on public.menu_items for each row execute function public.touch_updated_at();
 create trigger t_addons     before update on public.addons     for each row execute function public.touch_updated_at();
@@ -112,26 +123,26 @@ alter table public.sale_days  enable row level security;
 alter table public.holidays   enable row level security;
 
 -- members: ทุกคนในร้านดูรายชื่อได้ จัดการได้เฉพาะ owner
-create policy members_read  on public.members for select to authenticated using (public.is_member());
-create policy members_owner on public.members for all    to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy members_read  on public.members for select to authenticated using (private.is_member());
+create policy members_owner on public.members for all    to authenticated using (private.is_owner()) with check (private.is_owner());
 
 -- เมนู/add-on/วันหยุด: สมาชิกอ่านได้ owner แก้ได้
-create policy menu_read  on public.menu_items for select to authenticated using (public.is_member());
-create policy menu_write on public.menu_items for all    to authenticated using (public.is_owner()) with check (public.is_owner());
-create policy addon_read  on public.addons for select to authenticated using (public.is_member());
-create policy addon_write on public.addons for all    to authenticated using (public.is_owner()) with check (public.is_owner());
-create policy hol_read  on public.holidays for select to authenticated using (public.is_member());
-create policy hol_write on public.holidays for all    to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy menu_read  on public.menu_items for select to authenticated using (private.is_member());
+create policy menu_write on public.menu_items for all    to authenticated using (private.is_owner()) with check (private.is_owner());
+create policy addon_read  on public.addons for select to authenticated using (private.is_member());
+create policy addon_write on public.addons for all    to authenticated using (private.is_owner()) with check (private.is_owner());
+create policy hol_read  on public.holidays for select to authenticated using (private.is_member());
+create policy hol_write on public.holidays for all    to authenticated using (private.is_owner()) with check (private.is_owner());
 
 -- รายการขายและข้อมูลรายวัน: สมาชิกทุกคนอ่าน/เพิ่ม/แก้ได้ (ลบจริงได้เฉพาะ owner; ปกติใช้ deleted_at)
-create policy orders_read   on public.orders for select to authenticated using (public.is_member());
-create policy orders_insert on public.orders for insert to authenticated with check (public.is_member());
-create policy orders_update on public.orders for update to authenticated using (public.is_member()) with check (public.is_member());
-create policy orders_delete on public.orders for delete to authenticated using (public.is_owner());
-create policy days_read   on public.sale_days for select to authenticated using (public.is_member());
-create policy days_insert on public.sale_days for insert to authenticated with check (public.is_member());
-create policy days_update on public.sale_days for update to authenticated using (public.is_member()) with check (public.is_member());
-create policy days_delete on public.sale_days for delete to authenticated using (public.is_owner());
+create policy orders_read   on public.orders for select to authenticated using (private.is_member());
+create policy orders_insert on public.orders for insert to authenticated with check (private.is_member());
+create policy orders_update on public.orders for update to authenticated using (private.is_member()) with check (private.is_member());
+create policy orders_delete on public.orders for delete to authenticated using (private.is_owner());
+create policy days_read   on public.sale_days for select to authenticated using (private.is_member());
+create policy days_insert on public.sale_days for insert to authenticated with check (private.is_member());
+create policy days_update on public.sale_days for update to authenticated using (private.is_member()) with check (private.is_member());
+create policy days_delete on public.sale_days for delete to authenticated using (private.is_owner());
 
 -- ไม่ให้บทบาท anon (คนที่ไม่ได้ล็อกอิน) แตะข้อมูลเลย
 revoke all on all tables    in schema public from anon;
@@ -155,3 +166,5 @@ select sale_date,
        sum(price) filter (where cost is not null) as revenue_with_cost
 from public.orders where deleted_at is null
 group by sale_date;
+
+revoke all on public.v_order_lines, public.v_daily_summary from anon;

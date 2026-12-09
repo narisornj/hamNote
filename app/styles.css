@@ -276,3 +276,9 @@ svg.mascot.lg:has(> use[href="#bun"]){height:72px;width:98px}
 
 /* spacing between stacked sections */
 #view{display:flex;flex-direction:column;gap:14px}
+
+/* sync badge */
+.syncbadge{font:inherit;font-size:12px;border-radius:999px;padding:3px 10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.syncbadge.ok{border-color:var(--mint)}
+.syncbadge.wait{border-color:var(--butter);border-style:dashed}
+.syncbadge.err{border-color:var(--bad)}
