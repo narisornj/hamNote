@@ -1,12 +1,14 @@
 /* Hampresso Note service worker: cache the app shell so it opens offline.
    Bump VERSION when you ship a change, so phones pick up the new files. */
-var VERSION = 'hampresso-v16';
-var SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest',
+var VERSION = 'hampresso-v17';
+var SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './theme-init.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/ham-2.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }));
 });
+// the page asks for activation when the user taps "update" (so a reload never surprises them mid-order)
+self.addEventListener('message', function (e) { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));

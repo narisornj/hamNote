@@ -337,3 +337,13 @@ select.txt{font:inherit;color:inherit}
 /* bakery rows have two number fields (price, cost) instead of three */
 .mrow.bk{grid-template-columns:repeat(2,minmax(0,84px)) minmax(0,1fr)}
 @media(max-width:700px){.mrow.bk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* "new version available" bar (sits above the bottom tabs like the toast) */
+#updatebar{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 20px);
+  background:var(--surface);color:var(--ink);border:2px solid var(--mint);border-radius:999px;padding:6px 8px 6px 12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px}
+#updatebar span{white-space:nowrap}
+#updatebar .mascot{flex:none;width:30px;height:30px}
+#updatebar .tbtn{font:inherit;font-weight:700;border:0;border-radius:999px;padding:6px 12px;min-height:36px;white-space:nowrap;background:var(--pink);color:var(--on-accent);cursor:pointer;font-family:var(--font-display)}
+#updatebar .tbtn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line-strong)}
+#updatebar .tbtn:disabled{opacity:.6}
+@media(min-width:760px){#updatebar{bottom:28px}}
