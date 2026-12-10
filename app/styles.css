@@ -64,7 +64,7 @@ nav.tabs button[aria-current="page"] svg{stroke:var(--pink)}
 .card h2{font-size:17px;margin-bottom:10px}
 .pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:500;background:var(--lav-soft);white-space:nowrap}
 .pill.sat{background:var(--sky-soft)} .pill.sun{background:var(--peach-soft)} .pill.hol{background:var(--pink-soft)} .pill.extra{background:var(--butter-soft)}
-.pill.coffee{background:var(--peach-soft)} .pill.tea{background:var(--mint-soft)} .pill.non{background:var(--sky-soft)}
+.pill.coffee{background:var(--peach-soft)} .pill.tea{background:var(--mint-soft)} .pill.non{background:var(--sky-soft)} .pill.bakery{background:var(--butter-soft)}
 .btn{border:0;border-radius:16px;padding:11px 18px;font-family:var(--font-display);font-weight:700;font-size:15px;background:var(--pink);color:var(--on-accent);min-height:46px}
 .btn.ghost{background:var(--surface2);border:2px solid var(--line-strong);color:var(--ink)}
 .btn.small{padding:6px 12px;min-height:36px;font-size:13px;border-radius:12px}
@@ -317,3 +317,9 @@ select.txt{font:inherit;color:inherit}
 /* settings menu tabs */
 .cat.addon[aria-pressed="true"]{background:var(--lav);color:var(--on-accent);border-color:var(--lav)}
 .cat .cnt{opacity:.7;font-weight:500;font-size:12px;margin-left:2px}
+
+/* bakery */
+.cat.bakery[aria-pressed="true"]{background:var(--butter);color:var(--on-accent);border-color:var(--butter)}
+.tile.bakery{background:linear-gradient(160deg,var(--butter-soft),var(--surface) 70%)}
+.frow.f3m{grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto}
+@media(max-width:700px){.frow.f3m{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.frow.f3m .btn{grid-column:1 / -1;justify-self:start}.frow.f3m .fld:first-child{grid-column:1 / -1}}

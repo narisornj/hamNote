@@ -23,7 +23,9 @@ var HOL0={'2026-10-13':'วันนวมินทรมหาราช','2026-
  '2027-06-03':'วันพระราชินี','2027-07-28':'วันเฉลิมฯ ร.10','2027-08-12':'วันแม่แห่งชาติ','2027-10-13':'วันนวมินทรมหาราช','2027-10-23':'วันปิยมหาราช','2027-12-05':'วันพ่อแห่งชาติ','2027-12-10':'วันรัฐธรรมนูญ','2027-12-31':'วันสิ้นปี'};
 var HOL=Object.assign({},HOL0);
 var SWEET={none:'ไม่หวาน',less:'หวานน้อย',normal:'หวานปกติ',more:'หวานมาก'};
-var CATS={coffee:'Coffee',tea:'Tea',non:'Non-Coffee'};
+var CATS={coffee:'Coffee',tea:'Tea',non:'Non-Coffee',bakery:'Bakery'};
+var CATLIST=['coffee','tea','non','bakery'];
+function isBk(m){return !!m&&m.cat==='bakery'}
 var KINDS={sat:'เสาร์',sun:'อาทิตย์',hol:'วันหยุดนักขัตฤกษ์',extra:'เปิดพิเศษ'};
 var TAGS={rain:'ฝนตก',event:'อีเวนต์ใกล้ร้าน',road:'ปิดถนน',hot:'อากาศร้อนจัด'};
 var PAY={cash:'เงินสด',transfer:'โอน'};
@@ -125,7 +127,13 @@ function buildDemo(){
   });
   return {orders:orders,menu:menu,addons:addons,days:dayMeta,holidays:Object.assign({},HOL0),nextId:id,nextBill:bill,lastBackup:null,lastPay:'cash'};
 }
-function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}})}
+var BAKERY0=[{id:'12926dcd-d3cd-5ef5-97e2-f3691a020843',name:'Brownie'},{id:'923061e0-bd72-57ce-9296-c3efaa33353b',name:'Soft Cookie'}];
+function bakeryItems(){return BAKERY0.map(function(b){return {id:b.id,cat:'bakery',name:b.name,hot:null,ice:null,rec:false,active:true,cost:null}})}
+function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}}).concat(bakeryItems())}
+function ensureBakery(){
+  if(S.bakeryDone)return;
+  var have={};S.menu.forEach(function(m){have[m.id]=1});var add=bakeryItems().filter(function(b){return !have[b.id]});
+  S.bakeryDone=true;if(add.length){S.menu=S.menu.concat(add);refreshMaps();cfgChanged()}else persist()}
 function defaultAddons(){return ADDONS0.map(function(a){var c=Object.assign({},a,{id:LEGACY[a.id]});c.cost=null;return c})}
 function hash4(str){var h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   for(var i=0,k;i<str.length;i++){k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179)}
@@ -155,17 +163,17 @@ function normalizeState(d){
   var m=d.meta||d;
   var orders=(d.orders||[]).map(function(o){o.addons=o.addons||[];o.pay=o.pay||'cash';o.disc=o.disc||0;o.qty=o.qty||1;o.bill=o.bill==null?o.id:o.bill;if(o.cost===undefined)o.cost=null;return o});
   var out={orders:orders,menu:d.menu&&d.menu.length?d.menu:defaultMenu(),addons:d.addons&&d.addons.length?d.addons:defaultAddons(),
-    days:d.days||{},holidays:d.holidays||HOL0,lastBackup:m.lastBackup||null,lastPay:m.lastPay||'cash'};
+    days:d.days||{},holidays:d.holidays||HOL0,lastBackup:m.lastBackup||null,lastPay:m.lastPay||'cash',bakeryDone:!!m.bakery};
   out.migrated=migrateIds(out);
   return out;
 }
 function applyState(d){
   d=normalizeState(d);
-  S.orders=d.orders;S.menu=d.menu;S.addons=d.addons;S.days=d.days;S.lastBackup=d.lastBackup;S.lastPay=d.lastPay;S.migrated=d.migrated;
+  S.orders=d.orders;S.menu=d.menu;S.addons=d.addons;S.days=d.days;S.lastBackup=d.lastBackup;S.lastPay=d.lastPay;S.bakeryDone=d.bakeryDone;S.migrated=d.migrated;
   HOL=Object.assign({},d.holidays);refreshMaps();
 }
 function refreshMaps(){MAP={};S.menu.forEach(function(m){MAP[m.id]=m});AMAP={};S.addons.forEach(function(a){AMAP[a.id]=a})}
-function kvSnapshot(){return {menu:S.menu,addons:S.addons,days:S.days,holidays:HOL,meta:{lastBackup:S.lastBackup,lastPay:S.lastPay},sync:persistSync(),outbox:S.outbox}}
+function kvSnapshot(){return {menu:S.menu,addons:S.addons,days:S.days,holidays:HOL,meta:{lastBackup:S.lastBackup,lastPay:S.lastPay,bakery:!!S.bakeryDone},sync:persistSync(),outbox:S.outbox}}
 function snapshot(){var k=kvSnapshot();return {app:'hampresso',version:4,exportedAt:new Date().toISOString(),orders:S.orders,menu:k.menu,addons:k.addons,days:k.days,holidays:k.holidays,meta:k.meta}}
 function persist(){var k=kvSnapshot();DB.write(function(os,kv){Object.keys(k).forEach(function(key){kv.put(k[key],key)})})}
 function hasDemo(){return S.orders.some(function(o){return o.demo})}
@@ -390,6 +398,7 @@ function init(){
     else{applyState({});persist()}
     if(d.kv&&d.kv.outbox)S.outbox=d.kv.outbox;
     if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null}
+    ensureBakery();
     if(S.migrated)DB.replaceAll(S.orders,kvSnapshot());
     S.sync.state=signedIn()?'idle':'off';
     S.workDate=pickDefaultDay();fixRep();render();
@@ -423,7 +432,7 @@ function unitCost(f){if(f.orig&&coreKey(f)===f.origKey)return f.orig.cost==null?
   return (m.cost+sum(f.addons.map(function(id){return AMAP[id]?(AMAP[id].cost||0):0}))) * f.qty}
 function lineText(o){
   var m=MAP[o.item]||{name:'(เมนูที่ลบแล้ว)'};
-  var t=m.name+' '+(o.temp==='hot'?'ร้อน':'เย็น')+' '+SWEET[o.sweet];
+  var t=isBk(m)?m.name:m.name+' '+(o.temp==='hot'?'ร้อน':'เย็น')+' '+SWEET[o.sweet];
   var ad=o.addons.map(function(id){return AMAP[id]?AMAP[id].name:''}).filter(Boolean);
   return {main:t+' ×'+o.qty,sub:ad.length?'+ '+ad.join(', '):'',plain:t+(ad.length?' +'+ad.join('+'):'')+' '+o.qty+(o.cust?' ('+o.cust+')':'')};
 }
@@ -442,21 +451,20 @@ function favOf(name){
     var k=[o.item,o.temp,o.sweet,o.addons.join('+')].join('|');c[k]=c[k]||{n:0,o:o};c[k].n++;if(!best||c[k].n>best.n)best=c[k]});
   return best?{item:best.o.item,temp:best.o.temp,sweet:best.o.sweet,addons:best.o.addons.slice(),n:best.n}:null;
 }
-function favText(f){var m=MAP[f.item];return m.name+' '+(f.temp==='hot'?'ร้อน':'เย็น')+' '+SWEET[f.sweet]}
+function favText(f){var m=MAP[f.item];if(isBk(m))return m.name;return m.name+' '+(f.temp==='hot'?'ร้อน':'เย็น')+' '+SWEET[f.sweet]}
 function sameFav(f,fav){return f.item===fav.item&&f.temp===fav.temp&&f.sweet===fav.sweet&&f.addons.slice().sort().join()===fav.addons.slice().sort().join()}
 function needBackup(){return S.orders.length>0&&(!S.lastBackup||daysDiff(S.lastBackup,todayStr())>7)}
 
 /* ---------- aggregation ---------- */
 function agg(list){
-  var A={rev:0,cost:0,revC:0,costLines:0,itemRevC:{},itemCupsC:{},cups:0,lines:list.length,item:{},profit:{},cat:{},temp:{hot:0,ice:0},sweet:{},addon:{},addonRev:0,cust:{},hour:{},day:{},month:{},kind:{},
+  var A={rev:0,cost:0,revC:0,costLines:0,pieces:0,itemRevC:{},itemCupsC:{},cups:0,lines:list.length,item:{},profit:{},cat:{},temp:{hot:0,ice:0},sweet:{},addon:{},addonRev:0,cust:{},hour:{},day:{},month:{},kind:{},
     pay:{cash:0,transfer:0},disc:0,discN:0,bills:{}};
   list.forEach(function(o){
     var m=MAP[o.item];var cat=m?m.cat:'coffee';
-    A.rev+=o.price;A.cups+=o.qty;if(o.cost!=null){A.cost+=o.cost;A.revC+=o.price;A.costLines++;A.profit[o.item]=(A.profit[o.item]||0)+(o.price-o.cost);A.itemRevC[o.item]=(A.itemRevC[o.item]||0)+o.price;A.itemCupsC[o.item]=(A.itemCupsC[o.item]||0)+o.qty}
+    var bk=cat==='bakery';A.rev+=o.price;if(bk)A.pieces+=o.qty;else A.cups+=o.qty;if(o.cost!=null){A.cost+=o.cost;A.revC+=o.price;A.costLines++;A.profit[o.item]=(A.profit[o.item]||0)+(o.price-o.cost);A.itemRevC[o.item]=(A.itemRevC[o.item]||0)+o.price;A.itemCupsC[o.item]=(A.itemCupsC[o.item]||0)+o.qty}
     A.item[o.item]=(A.item[o.item]||0)+o.qty;
     A.cat[cat]=(A.cat[cat]||0)+o.qty;
-    A.temp[o.temp]+=o.qty;
-    A.sweet[o.sweet]=(A.sweet[o.sweet]||0)+o.qty;
+    if(!bk){A.temp[o.temp]+=o.qty;A.sweet[o.sweet]=(A.sweet[o.sweet]||0)+o.qty}
     o.addons.forEach(function(a){A.addon[a]=(A.addon[a]||0)+o.qty;if(AMAP[a])A.addonRev+=AMAP[a].price*o.qty});
     if(o.cust){var c=A.cust[o.cust]||(A.cust[o.cust]={cups:0,rev:0,days:{},last:''});c.cups+=o.qty;c.rev+=o.price;c.days[o.date]=1;if(o.date>c.last)c.last=o.date}
     if(o.time){var h=+o.time.slice(0,2);A.hour[h]=(A.hour[h]||0)+o.qty}
@@ -509,12 +517,12 @@ function renderNav(){
   document.getElementById('tabs').innerHTML=NAV.map(function(n){return '<button data-act="nav" data-v="'+n[0]+'"'+(S.screen===n[0]?' aria-current="page"':'')+'>'+ic(n[2])+'<span>'+n[1]+'</span></button>'}).join('');
 }
 function renderBubble(){
-  var L=dayOrders(S.workDate);var cups=sum(L.map(function(o){return o.qty}));
+  var L=dayOrders(S.workDate);var cups=sum(L.filter(function(o){return !isBk(MAP[o.item])}).map(function(o){return o.qty}));
   document.getElementById('bubble').textContent=L.length?('วันนี้ขายไปแล้ว '+cups+' แก้ว สู้ ๆ นะ'):'ยังไม่มีออร์เดอร์ เริ่มจดกันเลย';
 }
 function dayBar(){
   var L=dayOrders(S.workDate),k=dayKind(S.workDate);
-  var cups=sum(L.map(function(o){return o.qty})),rev=sum(L.map(function(o){return o.price}));
+  var cups=sum(L.filter(function(o){return !isBk(MAP[o.item])}).map(function(o){return o.qty})),rev=sum(L.map(function(o){return o.price}));
   var normal=k.k!=='extra';
   var tg=(S.days[S.workDate]||{}).tags||[];
   return '<section class="card daybar" aria-label="วันขาย">'+
@@ -532,7 +540,7 @@ function tileHTML(m){
   var sel=F&&F.item===m.id;
   return '<button class="tile '+m.cat+'" data-act="pick" data-id="'+m.id+'" aria-pressed="'+(sel?'true':'false')+'">'+
    (m.rec?'<span class="badge" title="เมนูแนะนำ">'+THUMB+'</span>':'')+
-   '<span class="nm">'+esc(m.name)+'</span><span class="pr"><span class="'+(m.hot==null?'off':'')+'">ร้อน '+(m.hot==null?'-':m.hot)+'</span><span class="'+(m.ice==null?'off':'')+'">เย็น '+(m.ice==null?'-':m.ice)+'</span></span></button>';
+   '<span class="nm">'+esc(m.name)+'</span>'+(isBk(m)?'<span class="pr"><span class="'+(m.hot==null?'off':'')+'">'+(m.hot==null?'ยังไม่ตั้งราคา':'฿ '+m.hot)+'</span></span>':'<span class="pr"><span class="'+(m.hot==null?'off':'')+'">ร้อน '+(m.hot==null?'-':m.hot)+'</span><span class="'+(m.ice==null?'off':'')+'">เย็น '+(m.ice==null?'-':m.ice)+'</span></span>')+'</button>';
 }
 function panelInner(){
   if(!F)return '<div class="empty"><svg class="mascot lg" aria-hidden="true"><use href="#ham"/></svg><p>แตะเมนูทางซ้าย<br>เพื่อเริ่มจดออร์เดอร์</p></div>';
@@ -550,10 +558,11 @@ function panelInner(){
   var payChips=Object.keys(PAY).map(function(k){return '<button class="chip'+(F.pay===k?' on':'')+'" data-act="pay" data-v="'+k+'">'+PAY[k]+'</button>'}).join('');
   return '<div class="inner"><div class="head"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><div style="flex:1;min-width:0"><h2>'+esc(m.name)+'</h2><span class="pill '+m.cat+'">'+CATS[m.cat]+'</span>'+(F.editId?' <span class="pill extra">แก้ไขรายการ</span>':'')+'</div>'+
    '<button class="ib" data-act="closesheet" aria-label="ปิด">'+ic('x')+'</button></div>'+
-   '<div class="fld"><span class="lb">ร้อน / เย็น</span><div class="segs">'+tb('hot','ร้อน')+tb('ice','เย็น')+'</div></div>'+
-   '<div class="fld"><span class="lb">ระดับหวาน</span><div class="chips">'+sw+'</div></div>'+
-   '<div class="fld"><span class="lb">Add-on</span><div class="chips">'+ad+'</div></div>'+
-   '<div class="fld"><span class="lb">จำนวนแก้ว</span><div class="qty"><button class="ib" data-act="qty" data-d="-1" aria-label="ลดหนึ่งแก้ว">'+ic('minus')+'</button><input id="qtyin" data-in="qty" type="number" inputmode="numeric" min="1" value="'+F.qty+'" aria-label="จำนวนแก้ว"><button class="ib" data-act="qty" data-d="1" aria-label="เพิ่มหนึ่งแก้ว">'+ic('plus')+'</button></div><div class="qtyq">'+q+'</div></div>'+
+   (isBk(m)?'<div class="fld"><span class="lb">ราคา</span><b class="num">'+(m.hot==null?'ยังไม่ตั้งราคา (ตั้งที่ ตั้งค่า > Bakery)':'฿'+m.hot)+'</b></div>':
+    '<div class="fld"><span class="lb">ร้อน / เย็น</span><div class="segs">'+tb('hot','ร้อน')+tb('ice','เย็น')+'</div></div>'+
+    '<div class="fld"><span class="lb">ระดับหวาน</span><div class="chips">'+sw+'</div></div>'+
+    '<div class="fld"><span class="lb">Add-on</span><div class="chips">'+ad+'</div></div>')+
+   '<div class="fld"><span class="lb">'+(isBk(m)?'จำนวน (ชิ้น)':'จำนวนแก้ว')+'</span><div class="qty"><button class="ib" data-act="qty" data-d="-1" aria-label="ลดหนึ่งแก้ว">'+ic('minus')+'</button><input id="qtyin" data-in="qty" type="number" inputmode="numeric" min="1" value="'+F.qty+'" aria-label="จำนวนแก้ว"><button class="ib" data-act="qty" data-d="1" aria-label="เพิ่มหนึ่งแก้ว">'+ic('plus')+'</button></div><div class="qtyq">'+q+'</div></div>'+
    '<div class="fld"><label for="cust">ชื่อลูกค้า (ถ้ามี)</label><input class="txt" id="cust" data-in="cust" list="regs" value="'+esc(F.cust)+'" placeholder="เช่น คุณเม้ง" autocomplete="off"><datalist id="regs">'+regulars().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'+(cu?'<div class="chips" style="margin-top:8px">'+cu+'</div>':'')+favBtn+'</div>'+
    '<div class="fld"><span class="lb">จ่ายด้วย</span><div class="chips">'+payChips+'</div></div>'+
    '<div class="row2"><div class="fld"><label for="disc">ส่วนลด (฿)</label><input class="txt" id="disc" data-in="disc" type="number" inputmode="numeric" min="0" value="'+(F.disc||'')+'" placeholder="0"></div>'+
@@ -574,7 +583,7 @@ function favBar(){
 }
 function viewRecord(){
   var menu=S.menu.filter(function(m){return m.active&&(S.cat==='rec'?m.rec:m.cat===S.cat)});
-  var tabs=[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['rec','แนะนำ']].map(function(c){return '<button class="cat '+c[0]+'" data-act="cat" data-v="'+c[0]+'" aria-pressed="'+(S.cat===c[0])+'">'+c[1]+'</button>'}).join('');
+  var tabs=[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['rec','แนะนำ']].map(function(c){return '<button class="cat '+c[0]+'" data-act="cat" data-v="'+c[0]+'" aria-pressed="'+(S.cat===c[0])+'">'+c[1]+'</button>'}).join('');
   var all=dayOrders(S.workDate),recent=all.slice(-5).reverse();
   var rhtml=recent.length?'<ul>'+recent.map(function(o){var lt=lineText(o);var n=all.indexOf(o)+1;
     return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
@@ -591,7 +600,7 @@ function viewToday(){
   var L=dayOrders(S.workDate),A=agg(L);
   var top=Object.keys(A.item).sort(function(a,b){return A.item[b]-A.item[a]})[0];
   var tiles='<div class="sumtiles"><div class="kpi k1"><span class="l">ยอดขาย</span><b class="num">'+baht(A.rev)+'</b></div>'+
-   '<div class="kpi k2"><span class="l">จำนวนแก้ว</span><b class="num">'+A.cups+'</b><span class="s">'+Object.keys(A.bills).length+' บิล</span></div>'+
+   '<div class="kpi k2"><span class="l">จำนวนแก้ว</span><b class="num">'+A.cups+'</b><span class="s">'+Object.keys(A.bills).length+' บิล'+(A.pieces?' · ขนม '+A.pieces+' ชิ้น':'')+'</span></div>'+
    '<div class="kpi k3"><span class="l">เงินโอน</span><b class="num">'+baht(A.pay.transfer)+'</b><span class="s">เงินสด '+baht(A.pay.cash)+'</span></div>'+
    '<div class="kpi k4"><span class="l">ขายดีวันนี้</span><b style="font-size:17px">'+(top?esc(MAP[top].name):'-')+'</b><span class="s">'+(top?A.item[top]+' แก้ว':'')+'</span></div></div>';
   var rows=L.map(function(o,i){var lt=lineText(o);var multi=billLines(o).length>1;
@@ -661,7 +670,7 @@ function viewReports(){
   var head=bar+tiles+insight+'<section class="card"><h2>'+ttl+'</h2>'+trend+'</section>';
   if(!r.detail)return head+'<p class="note" style="text-align:center">กด "ดูละเอียด" เพื่อดูอันดับเมนู กำไร บิล การชำระเงิน และลูกค้าประจำ</p>';
 
-  var catParts=['coffee','tea','non'].map(function(c){return {l:CATS[c],v:A.cat[c]||0,c:c==='coffee'?'var(--peach)':c==='tea'?'var(--mint)':'var(--sky)'}});
+  var catParts=CATLIST.map(function(c){return {l:CATS[c],v:A.cat[c]||0,c:c==='coffee'?'var(--peach)':c==='tea'?'var(--mint)':c==='non'?'var(--sky)':'var(--butter)'}});
   var top8=ranked.slice(0,8).map(function(x){return {l:x.m.name,v:x.v,c:x.m.cat==='tea'?'tea':x.m.cat==='non'?'non':''}});
   var sweetRows=Object.keys(SWEET).map(function(k){return {l:SWEET[k],v:A.sweet[k]||0,c:'lav'}});
   var addRows=S.addons.map(function(a){return {l:a.name,v:A.addon[a.id]||0,c:'pk'}}).sort(function(a,b){return b.v-a.v});
@@ -699,23 +708,24 @@ function viewReports(){
    '</div>';
 }
 function viewSettings(){
-  var secsBy={};['coffee','tea','non'].forEach(function(c){
+  var secsBy={};CATLIST.forEach(function(c){
     var rows=S.menu.filter(function(m){return m.cat===c}).map(function(m){
       return '<div class="mrow"><input class="txt nm" data-in="mname" data-id="'+m.id+'" value="'+esc(m.name)+'" maxlength="60" aria-label="ชื่อเมนู">'+
+       (c==='bakery'?'<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ราคา" aria-label="ราคา '+esc(m.name)+'">':
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ร้อน" aria-label="ราคาร้อน '+esc(m.name)+'">'+
-       '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">'+
+       '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">')+
        '<input type="number" inputmode="numeric" min="0" data-in="mcost" data-id="'+m.id+'" value="'+(m.cost==null?'':m.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(m.name)+'">'+
        '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label>'+
-       '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+['coffee','tea','non'].map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
+       '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+CATLIST.map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
        '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>'}).join('');
     secsBy[c]='<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+
-     '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="frow f4m"><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
-     '<div class="fld"><label for="nh-'+c+'">ร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div><div class="fld"><label for="ni-'+c+'">เย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div>'+
+     '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="frow '+(c==='bakery'?'f3m':'f4m')+'"><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
+     (c==='bakery'?'<div class="fld"><label for="nh-'+c+'">ราคา (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0"></div>':'<div class="fld"><label for="nh-'+c+'">ร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div><div class="fld"><label for="ni-'+c+'">เย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div>')+
      '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></div></section>';
   });
   var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><span class="nm">'+esc(a.name)+(a.special?' <span class="pill hol">Special</span>':'')+'</span><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'"></div>'}).join('')+'</section>';
   var mt=S.mtab||'coffee';
-  var mtabs='<div class="cats" role="tablist" aria-label="หมวดเมนู">'+[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['addon','Add-on']].map(function(c){var n=c[0]==='addon'?S.addons.length:S.menu.filter(function(m){return m.cat===c[0]}).length;
+  var mtabs='<div class="cats" role="tablist" aria-label="หมวดเมนู">'+[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['addon','Add-on']].map(function(c){var n=c[0]==='addon'?S.addons.length:S.menu.filter(function(m){return m.cat===c[0]}).length;
     return '<button class="cat '+c[0]+'" role="tab" data-act="mtab" data-v="'+c[0]+'" aria-pressed="'+(mt===c[0])+'" aria-selected="'+(mt===c[0])+'">'+c[1]+' <span class="cnt">'+n+'</span></button>'}).join('')+'</div>';
   var hdays=Object.keys(HOL).sort().filter(function(d){return d>='2026-10-01'});
   var hol='<section class="card"><h2><span class="pill hol">วันหยุดนักขัตฤกษ์ที่ร้านเปิด</span></h2>'+hdays.map(function(d){return '<div class="hrow"><span class="d">'+fmtDate(d)+'</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">'+esc(HOL[d])+'</span><button class="rbtn" data-act="delhol" data-v="'+d+'" aria-label="ลบวันหยุด">'+ic('x')+'</button></div>'}).join('')+
@@ -774,7 +784,7 @@ document.addEventListener('click',function(e){
   if(a==='backfill'){S.backfill=!S.backfill;render();return}
   if(a==='cat'){S.cat=v;render();return}
   if(a==='mtab'){S.mtab=v;S.delAsk=null;render();return}
-  if(a==='pick'){F=newForm(id);S.sheet=true;render();return}
+  if(a==='pick'){var pm=MAP[id];if(pm&&pm.hot==null&&pm.ice==null){toast('ยังไม่ได้ตั้งราคา ไปตั้งที่ ตั้งค่า > '+CATS[pm.cat]);return}F=newForm(id);S.sheet=true;render();return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
   if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===id})[0];
@@ -818,7 +828,7 @@ document.addEventListener('click',function(e){
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
     HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
   if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
-  if(a==='addmenu'){var an=(document.getElementById('nm-'+v).value||'').trim(),ah=document.getElementById('nh-'+v).value,ai=document.getElementById('ni-'+v).value;
+  if(a==='addmenu'){var an=(document.getElementById('nm-'+v).value||'').trim(),ah=document.getElementById('nh-'+v).value,ai=v==='bakery'?'':document.getElementById('ni-'+v).value;
     if(!an){toast('ใส่ชื่อเมนูก่อนนะ');return}
     if(ah===''&&ai===''){toast('ใส่ราคาอย่างน้อยหนึ่งแบบ (ร้อนหรือเย็น)');return}
     if(S.menu.some(function(m){return m.cat===v&&m.name.toLowerCase()===an.toLowerCase()})){toast('มีเมนูชื่อนี้ในหมวดนี้แล้ว');return}
@@ -879,7 +889,7 @@ document.addEventListener('change',function(e){
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
-  else if(k==='mcat'){MAP[el.getAttribute('data-id')].cat=el.value;cfgChanged();render()}
+  else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged();render()}
   else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged()}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}
