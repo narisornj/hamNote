@@ -2,7 +2,7 @@
 // It keeps tables as Maps, stamps updated_at on writes, and lets a test inject faults.
 export const SUPABASE_URL = 'https://example.supabase.co';
 
-export function fakeSupabase() {
+export function fakeSupabase({ role = 'admin' } = {}) {   // role: what the signed-in user is ('admin' | 'staff')
   const t = { orders: new Map(), menu_items: new Map(), addons: new Map(), holidays: new Map() };
   const keyOf = { orders: 'id', menu_items: 'id', addons: 'id', holidays: 'holiday_date' };
   const reads = { menu_items: 0 };   // how many times the app pulled the menu
@@ -18,11 +18,11 @@ export function fakeSupabase() {
     if (u.origin !== SUPABASE_URL) throw new Error('unexpected request to ' + u.origin);
     if (faults.down) throw new TypeError('fetch failed');
     const method = opts.method || 'GET';
-    if (u.pathname === '/functions/v1/admin-users') return json({ session: { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'U0' } }, username: 'admin', role: 'admin' });
+    if (u.pathname === '/functions/v1/admin-users') return json({ session: { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'U0' } }, username: 'admin', role });
     if (u.pathname === '/auth/v1/token') return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'U0' } });
     if (!u.pathname.startsWith('/rest/v1/')) return json({}, 404);
     const table = u.pathname.split('/')[3];
-    if (table === 'members') return json(u.searchParams.get('user_id') ? [{ role: 'admin' }] : [{ user_id: 'U0', username: 'admin', role: 'admin' }]);
+    if (table === 'members') return json(u.searchParams.get('user_id') ? [{ role }] : [{ user_id: 'U0', username: 'admin', role }]);
     if (!t[table]) return method === 'GET' ? json([]) : new Response('', { status: 201 });
     if (faults.failNext > 0 && method !== 'GET') { faults.failNext--; return json({ message: 'temporarily unavailable' }, 503); }
     const k = keyOf[table];
@@ -55,6 +55,9 @@ export function fakeSupabase() {
     // pretend another device changed a row on the server
     edit(table, id, patch) { const r = t[table].get(id); t[table].set(id, { ...r, ...patch, updated_at: stamp() }); },
     // load the app's current menu into the server, like the seeded database would have
+    seedAddons(addons) {
+      addons.forEach((a, i) => t.addons.set(a.id, { id: a.id, name: a.name, price: a.price, cost: a.cost ?? null, special: !!a.special, active: a.active !== false, sort: (i + 1) * 10, deleted_at: null, updated_at: stamp() }));
+    },
     seedMenu(menu) {
       menu.forEach((m, i) => t.menu_items.set(m.id, { id: m.id, category: m.cat, name: m.name, price_hot: m.hot, price_ice: m.ice, recommended: !!m.rec, active: m.active !== false, cost: m.cost ?? null, sort: (i + 1) * 10, deleted_at: null, updated_at: stamp() }));
     },

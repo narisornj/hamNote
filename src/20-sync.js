@@ -9,6 +9,8 @@ function stamp(){return Date.now()*1000+(SEQ++%1000)}
 function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
 function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
 function signedIn(){return SYNC_ON&&!!S.sync.session}
+// signed in as a helper (not the owner): the database only lets owners change menu, prices, add-ons and holidays
+function isStaff(){return signedIn()&&!!S.sync.role&&S.sync.role!=='admin'}
 function markOrder(id,k){if(!SYNC_ON)return;delete S.sync.bad['orders:'+id];S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
 function markDay(date){if(!SYNC_ON)return;S.outbox.days[date]=stamp();saveOutbox();scheduleSync(1500)}
 // menu/add-on/holiday edits are queued per item (kind: 'menu' | 'addons' | 'hol'), so two devices editing different items never overwrite each other
@@ -215,7 +217,7 @@ function syncCard(){
   var n=pendingCount();
   return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p style="margin:0 0 4px"><b>'+esc(s.session.username||s.session.email||'')+'</b> · '+roleLabel(s.role)+'</p>'+
     '<p class="note" style="margin:0 0 10px">สถานะ: '+esc(syncLabel())+(s.state==='err'&&s.err?' ('+esc(s.err)+')':'')+(s.last?' · ล่าสุด '+new Date(s.last).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'')+
-    (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='admin'?'<br>ผู้ช่วยแก้ราคา/ต้นทุนไม่ได้ ค่าที่แก้ในเครื่องจะกลับไปเป็นตามที่แอดมินตั้ง':'')+'</p>'+
+    (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='admin'?'<br>ผู้ช่วยจดออร์เดอร์ได้ แต่ดูเมนู ราคา และต้นทุนได้อย่างเดียว แอดมินเป็นคนแก้':'')+'</p>'+
     '<p class="note" style="margin:0 0 10px">ซิงค์ให้อัตโนมัติ ไม่ต้องกดอะไร จดตอนไม่มีเน็ตได้ ข้อมูลจะถูกส่งเมื่อกลับมาออนไลน์</p>'+
     '<div class="chips">'+(s.state==='err'?'<button class="btn small" data-act="syncnow">ลองซิงค์ใหม่</button>':'')+'<button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
 function usersCard(){

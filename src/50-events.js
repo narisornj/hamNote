@@ -2,6 +2,7 @@
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),id=el.getAttribute('data-id');
+  if(isStaff()&&/^(addmenu|delmenu|addhol|delhol)$/.test(a)){toast('ผู้ช่วยแก้เมนูและวันหยุดไม่ได้ ให้แอดมินเป็นคนแก้');return}
   if(a==='theme'){toggleTheme();return}
   if(a==='nav'){S.screen=v;S.sheet=false;if(v==='settings')loadUsers();
     if(v==='reports')fixRep();
@@ -119,6 +120,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');if(!k)return;
+  if(isStaff()&&/^(mprice|mname|mcost|aprice|acost|mflag)$/.test(k))return;
   if(k==='qty'&&F){F.qty=Math.max(1,parseInt(el.value,10)||1);var t=document.getElementById('tot');if(t)t.textContent=baht(net(F))}
   else if(k==='disc'&&F){F.disc=Math.max(0,Number(el.value)||0);var t2=document.getElementById('tot');if(t2)t2.textContent=baht(net(F))}
   else if(k==='cust'&&F){F.cust=el.value}
@@ -132,6 +134,7 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
+  if(isStaff()&&/^(mcat|mflag|mname)$/.test(k))return;
   if(el.id==='impfile'&&el.files&&el.files[0]){var file=el.files[0],fr=new FileReader();
     fr.onload=function(){try{var d=parseImport(String(fr.result||''));S.pendingImport={d:d,name:file.name,n:d.orders.length};render()}catch(err){S.pendingImport=null;toast('อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์สำรองของ Hampresso')}};
     fr.readAsText(file);return}

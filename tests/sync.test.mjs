@@ -125,3 +125,40 @@ test('an outbox saved by the old version (single "cfg" flag) is converted to per
   assert.equal(ob.cfg, undefined);
   assert.deepEqual(ob.menu, {});
 });
+
+// ---- helper (staff) accounts ------------------------------------------------------------
+test('a helper can record orders but the menu, prices, add-ons and holidays are read-only', async () => {
+  const srv = fakeSupabase({ role: 'staff' });
+  const app = await boot({ config: CONFIG, fetchImpl: srv.fetchImpl });
+  apps.push(app);
+  srv.seedMenu(await readKV(app.w, 'menu'));
+  srv.seedAddons(await readKV(app.w, 'addons'));   // like the real database: menu and add-ons already there
+  await app.signIn('helper');
+  await until(() => synced(app), 'helper signed in');
+
+  await app.tab('settings');
+  assert.match(app.$('#view').textContent, /ผู้ช่วยดูเมนู ราคา ต้นทุน/, 'explains why it is read-only');
+  for (const tab of ['coffee', 'bakery', 'addon']) {
+    await app.click(`[data-act=mtab][data-v=${tab}]`);
+    const fields = app.$$('[data-in=mname],[data-in=mprice],[data-in=mcost],[data-in=mcat],[data-in=mflag],[data-in=aprice],[data-in=acost]');
+    assert.ok(fields.length > 0, tab + ' tab shows its fields');
+    assert.ok(fields.every((f) => f.disabled), tab + ': every field is disabled');
+  }
+  assert.equal(app.$('[data-act=delmenu]'), null, 'no delete buttons');
+  assert.equal(app.$('[data-act=addmenu]'), null, 'no add-menu form');
+  assert.equal(app.$('[data-act=addhol]'), null, 'no add-holiday form');
+  assert.equal(app.$('[data-act=delhol]'), null, 'no delete-holiday buttons');
+
+  // ...and nothing the helper does reaches the menu tables, while orders still sync
+  await app.tab('record');
+  await app.cat('coffee'); await app.pick('Latte'); await app.save();
+  await until(() => srv.tables.orders.size === 1, 'order from the helper');
+  assert.equal(srv.writes('POST', 'menu_items').length, 0);
+});
+
+test('the owner still gets editable fields and the add forms', async () => {
+  const { app } = await signedInAdmin();
+  await app.tab('settings');
+  assert.ok(app.$('[data-in=mprice]') && !app.$('[data-in=mprice]').disabled);
+  assert.ok(app.$('[data-act=addmenu]') && app.$('[data-act=delmenu]') && app.$('[data-act=addhol]'));
+});
