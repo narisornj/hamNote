@@ -38,7 +38,7 @@ npm run build      # รวม src/ เป็น app/app.js (ทำทุกค�
 npm test           # ตรวจว่า build ล่าสุด + รันเทสต์ flow หลัก
 ```
 
-เทสต์ (`tests/`) เปิดแอปจริงใน jsdom แล้วกดปุ่มเหมือนคนใช้: จดออร์เดอร์ แก้ไข (รวมกรณีเปลี่ยนเมนูระหว่างแก้) ลบ/เลิกทำ ขนมไม่นับเป็นแก้ว สลับธีม และซิงค์กับ Supabase จำลอง ถ้าต้องการให้ GitHub รันเทสต์ทุกครั้งที่ push ให้คัดลอก `tools/github-workflow-test.yml` ไปไว้ที่ `.github/workflows/test.yml` (การ push ไฟล์ workflow ต้องใช้สิทธิ์ `workflow` ของ GitHub token: `gh auth refresh -s workflow`) ก่อนปล่อยของใหม่ควรเพิ่ม `VERSION` ใน `app/sw.js` ด้วย
+เทสต์ (`tests/`) เปิดแอปจริงใน jsdom แล้วกดปุ่มเหมือนคนใช้: จดออร์เดอร์ แก้ไข (รวมกรณีเปลี่ยนเมนูระหว่างแก้) ลบ/เลิกทำ ขนมไม่นับเป็นแก้ว สลับธีม และซิงค์กับ Supabase จำลอง ทุกครั้งที่ push จะรันซ้ำที่ GitHub Actions (`.github/workflows/test.yml`) ก่อนปล่อยของใหม่ควรเพิ่ม `VERSION` ใน `app/sw.js` ด้วย
 
 ## ลองใช้บนเครื่องนี้
 
