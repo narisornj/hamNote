@@ -333,3 +333,7 @@ select.txt{font:inherit;color:inherit}
 .themebtn .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 .mascot-img{width:130px;height:130px;object-fit:contain;display:block;margin:0 auto}
+
+/* bakery rows have two number fields (price, cost) instead of three */
+.mrow.bk{grid-template-columns:repeat(2,minmax(0,84px)) minmax(0,1fr)}
+@media(max-width:700px){.mrow.bk{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -720,7 +720,7 @@ function viewReports(){
 function viewSettings(){
   var secsBy={};CATLIST.forEach(function(c){
     var rows=S.menu.filter(function(m){return m.cat===c}).map(function(m){
-      return '<div class="mrow"><input class="txt nm" data-in="mname" data-id="'+m.id+'" value="'+esc(m.name)+'" maxlength="60" aria-label="ชื่อเมนู">'+
+      return '<div class="mrow'+(c==='bakery'?' bk':'')+'"><input class="txt nm" data-in="mname" data-id="'+m.id+'" value="'+esc(m.name)+'" maxlength="60" aria-label="ชื่อเมนู">'+
        (c==='bakery'?'<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ราคา" aria-label="ราคา '+esc(m.name)+'">':
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ร้อน" aria-label="ราคาร้อน '+esc(m.name)+'">'+
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">')+
