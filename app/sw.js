@@ -1,8 +1,8 @@
 /* Hampresso Note service worker: cache the app shell so it opens offline.
    Bump VERSION when you ship a change, so phones pick up the new files. */
-var VERSION = 'hampresso-v13';
+var VERSION = 'hampresso-v14';
 var SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+  './icons/icon.svg', './icons/ham-2.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

@@ -331,3 +331,5 @@ select.txt{font:inherit;color:inherit}
 .themebtn{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:var(--shadow)}
 .themebtn:hover{border-color:var(--pink)}
 .themebtn .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.mascot-img{width:130px;height:130px;object-fit:contain;display:block;margin:0 auto}
