@@ -795,7 +795,10 @@ document.addEventListener('click',function(e){
   if(a==='backfill'){S.backfill=!S.backfill;render();return}
   if(a==='cat'){S.cat=v;render();return}
   if(a==='mtab'){S.mtab=v;S.delAsk=null;render();return}
-  if(a==='pick'){var pm=MAP[id];if(pm&&pm.hot==null&&pm.ice==null){toast('ยังไม่ได้ตั้งราคา ไปตั้งที่ ตั้งค่า > '+CATS[pm.cat]);return}F=newForm(id);S.sheet=true;render();return}
+  if(a==='pick'){var pm=MAP[id];if(pm&&pm.hot==null&&pm.ice==null){toast('ยังไม่ได้ตั้งราคา ไปตั้งที่ ตั้งค่า > '+CATS[pm.cat]);return}if(F&&F.editId){var ef=F;F=newForm(id,{temp:ef.temp,sweet:ef.sweet,addons:ef.addons,qty:ef.qty,cust:ef.cust,note:ef.note,pay:ef.pay});
+      if(isBk(MAP[id])){F.addons=[];F.sweet='normal'}
+      F.disc=ef.disc;F.time=ef.time;F.editId=ef.editId;F.orig=ef.orig;F.origKey=ef.origKey;S.sheet=true;render();return}
+    F=newForm(id);S.sheet=true;render();return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
   if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===id})[0];
@@ -816,7 +819,8 @@ document.addEventListener('click',function(e){
     var m=MAP[F.item],now=new Date(),hh=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     var priceNow=net(F),costNow=unitCost(F);
     if(F.editId){
-      var tg=F.orig;tg.item=F.item;tg.temp=F.temp;tg.sweet=F.sweet;tg.addons=F.addons.slice();tg.qty=F.qty;tg.cust=F.cust.trim();tg.note=F.note.trim();
+      var tg=S.orders.filter(function(o){return o.id===F.editId})[0];if(!tg){tg=F.orig;S.orders.push(tg)}
+      tg.item=F.item;tg.temp=F.temp;tg.sweet=F.sweet;tg.addons=F.addons.slice();tg.qty=F.qty;tg.cust=F.cust.trim();tg.note=F.note.trim();
       tg.pay=F.pay;tg.disc=F.disc||0;tg.price=priceNow;tg.cost=costNow;tg.time=F.time||null;
       DB.putOrder(tg);markOrder(tg.id,'put');toast('แก้ไขแล้ว '+m.name+' ×'+F.qty);F=null;S.sheet=false;render();return}
     var last=dayOrders(S.workDate).slice(-1)[0];
