@@ -295,4 +295,21 @@ select.txt{font:inherit;color:inherit}
 .mrow .flags{flex-wrap:wrap;align-items:center}
 .mrow select.cat{width:auto;min-height:34px;padding:2px 8px;font-size:12.5px}
 .mrow .flags .btn{min-height:34px;padding:2px 12px}
-.addmenu{margin-top:14px;border-top:1.5px dashed var(--line);padding-top:12px}
+.addmenu{margin-top:14px}
+
+/* one-row forms: labels on top row, inputs + button below, no dividers */
+.frow{display:grid;gap:10px 12px;align-items:end;margin-top:10px}
+.frow .fld{margin:0;min-width:0}
+.frow .fld>label{min-height:2.7em;display:flex;align-items:flex-end}
+.frow .btn{min-height:46px;white-space:nowrap}
+.frow.f3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.frow.f4{grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr) auto}
+.frow.f4m{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}
+@media(max-width:700px){.frow.f3,.frow.f4,.frow.f4m{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .frow.f3 .btn,.frow.f4 .btn,.frow.f4m .btn{grid-column:1 / -1;justify-self:start}
+  .frow.f4 .fld:first-child,.frow.f4m .fld:first-child{grid-column:1 / -1}}
+/* menu rows: name on its own line, then prices and switches */
+.mrow{grid-template-columns:repeat(3,minmax(0,84px)) minmax(0,1fr)}
+.mrow .nm{grid-column:1 / -1}
+.mrow .flags{grid-column:auto;justify-content:flex-end}
+@media(max-width:700px){.mrow{grid-template-columns:repeat(3,minmax(0,1fr))}.mrow .flags{grid-column:1 / -1;justify-content:flex-start}}

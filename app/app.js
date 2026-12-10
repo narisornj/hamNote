@@ -364,9 +364,9 @@ function syncCard(){
     '<div class="chips">'+(s.state==='err'?'<button class="btn small" data-act="syncnow">ลองซิงค์ใหม่</button>':'')+'<button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
 function usersCard(){
   if(!signedIn())return '';var s=S.sync;
-  var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input class="txt" type="password" id="cp-cur" autocomplete="current-password"></div>'+
+  var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="frow f3"><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input class="txt" type="password" id="cp-cur" autocomplete="current-password"></div>'+
     '<div class="fld"><label for="cp-new">รหัสผ่านใหม่ (8 ตัวอักษรขึ้นไป)</label><input class="txt" type="password" id="cp-new" autocomplete="new-password"></div>'+
-    '<button class="btn small" data-act="mypw">เปลี่ยนรหัสผ่าน</button></section>';
+    '<button class="btn small" data-act="mypw">เปลี่ยนรหัสผ่าน</button></div></section>';
   if(s.role!=='admin')return mine;
   var me=s.session.uid;
   var rows=(S.users||[]).map(function(u){var self=u.user_id===me,other=u.role==='admin'?'staff':'admin';
@@ -378,11 +378,12 @@ function usersCard(){
         '<button class="btn ghost small" data-act="userdel" data-id="'+u.user_id+'">'+(S.delAsk===u.user_id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button>')+'</div>'}).join('');
   return '<section class="card"><h2>ผู้ใช้ในระบบ</h2><p class="note" style="margin:0 0 6px">แอดมินเพิ่ม ลบ และตั้งรหัสผ่านให้ผู้ใช้ได้ที่นี่ ไม่ต้องเข้า Supabase ผู้ใช้แต่ละคนมีชื่อผู้ใช้ รหัสผ่าน และบทบาท</p>'+
     (S.users?rows:'<p class="note">กำลังโหลด...</p>')+
-    '<div style="margin-top:12px;border-top:1.5px dashed var(--line);padding-top:12px"><b>เพิ่มผู้ใช้ใหม่</b>'+
+    '<div style="margin-top:14px"><b>เพิ่มผู้ใช้ใหม่</b><div class="frow f4">'+
     '<div class="fld"><label for="nu-name">ชื่อผู้ใช้ (a-z ตัวเลข . _ - ยาว 3–30 ตัว)</label><input class="txt" type="text" id="nu-name" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></div>'+
     '<div class="fld"><label for="nu-pw">รหัสผ่าน (8 ตัวอักษรขึ้นไป)</label><input class="txt" type="password" id="nu-pw" autocomplete="new-password"></div>'+
-    '<div class="fld"><label for="nu-role">บทบาท</label><select class="txt" id="nu-role"><option value="admin">แอดมิน (เจ้าของร้าน) แก้เมนู ราคา และจัดการผู้ใช้ได้</option><option value="staff">ผู้ช่วย จดออร์เดอร์ได้อย่างเดียว</option></select></div>'+
-    '<button class="btn small" data-act="useradd">เพิ่มผู้ใช้</button></div></section>'+mine}
+    '<div class="fld"><label for="nu-role">บทบาท</label><select class="txt" id="nu-role"><option value="admin">แอดมิน (เจ้าของร้าน)</option><option value="staff">ผู้ช่วย</option></select></div>'+
+    '<button class="btn small" data-act="useradd">เพิ่มผู้ใช้</button></div>'+
+    '<p class="note">แอดมินแก้เมนู ราคา และจัดการผู้ใช้ได้ ผู้ช่วยจดออร์เดอร์ได้อย่างเดียว</p></div></section>'+mine}
 function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
@@ -708,9 +709,9 @@ function viewSettings(){
        '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+['coffee','tea','non'].map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
        '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>'}).join('');
     return '<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+
-     '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
-     '<div class="row2"><div class="fld"><label for="nh-'+c+'">ราคาร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างถ้าไม่มี"></div><div class="fld"><label for="ni-'+c+'">ราคาเย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างถ้าไม่มี"></div></div>'+
-     '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></section>';
+     '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="frow f4m"><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
+     '<div class="fld"><label for="nh-'+c+'">ร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div><div class="fld"><label for="ni-'+c+'">เย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div>'+
+     '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></div></section>';
   }).join('');
   var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><span class="nm">'+esc(a.name)+(a.special?' <span class="pill hol">Special</span>':'')+'</span><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'"></div>'}).join('')+'</section>';
   var hdays=Object.keys(HOL).sort().filter(function(d){return d>='2026-10-01'});
