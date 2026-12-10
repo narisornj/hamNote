@@ -69,7 +69,7 @@ function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1
 function ensureBakery(){
   if(S.bakeryDone)return;
   var have={};S.menu.forEach(function(m){have[m.id]=1});var add=bakeryItems().filter(function(b){return !have[b.id]});
-  S.bakeryDone=true;if(add.length){S.menu=S.menu.concat(add);refreshMaps();cfgChanged()}else persist()}
+  S.bakeryDone=true;if(add.length){S.menu=S.menu.concat(add);refreshMaps();add.forEach(function(b){cfgChanged('menu',b.id)})}else persist()}
 function defaultAddons(){return ADDONS0.map(function(a){var c=Object.assign({},a,{id:LEGACY[a.id]});c.cost=null;return c})}
 function hash4(str){var h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   for(var i=0,k;i<str.length;i++){k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179)}

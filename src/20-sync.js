@@ -2,22 +2,36 @@
 var CFG=window.HAMPRESSO_CONFIG||{};
 var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
 S.users=null;S.delAsk=null;S.userBusy=false;
-S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null};
-S.outbox={orders:{},days:{},cfg:null};
+S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null,fails:0,bad:{}};
+function newOutbox(){return {orders:{},days:{},menu:{},addons:{},hol:{}}}
+S.outbox=newOutbox();
 function stamp(){return Date.now()*1000+(SEQ++%1000)}
 function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
 function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
 function signedIn(){return SYNC_ON&&!!S.sync.session}
-function markOrder(id,k){if(!SYNC_ON)return;S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
+function markOrder(id,k){if(!SYNC_ON)return;delete S.sync.bad['orders:'+id];S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
 function markDay(date){if(!SYNC_ON)return;S.outbox.days[date]=stamp();saveOutbox();scheduleSync(1500)}
-function cfgChanged(){persist();if(!SYNC_ON)return;S.outbox.cfg=stamp();saveOutbox();scheduleSync(2500)}
+// menu/add-on/holiday edits are queued per item (kind: 'menu' | 'addons' | 'hol'), so two devices editing different items never overwrite each other
+function cfgChanged(kind,id,k){persist();if(!SYNC_ON||!kind)return;delete S.sync.bad[kind+':'+id];S.outbox[kind][id]={k:k||'put',n:stamp()};saveOutbox();scheduleSync(2500)}
+// queue every menu item, add-on and holiday (used after restoring a backup); prev* = what existed before, so removed ones get deleted on the server too
+function markAllCfg(prevMenu,prevHol){if(!SYNC_ON)return;var ob=S.outbox;
+  S.menu.forEach(function(m){ob.menu[m.id]={k:'put',n:stamp()}});S.addons.forEach(function(a){ob.addons[a.id]={k:'put',n:stamp()}});
+  Object.keys(HOL).forEach(function(d){ob.hol[d]={k:'put',n:stamp()}});
+  (prevMenu||[]).forEach(function(id){if(!MAP[id])ob.menu[id]={k:'del',n:stamp()}});
+  (prevHol||[]).forEach(function(d){if(HOL[d]==null)ob.hol[d]={k:'del',n:stamp()}});saveOutbox();scheduleSync(800)}
+// outboxes saved by older versions had a single "cfg" flag meaning "push the whole menu"
+function normalizeOutbox(ob){var n=newOutbox();ob=ob||{};['orders','days','menu','addons','hol'].forEach(function(k){if(ob[k])n[k]=ob[k]});
+  if(ob.cfg){S.menu.forEach(function(m){n.menu[m.id]={k:'put',n:stamp()}});S.addons.forEach(function(a){n.addons[a.id]={k:'put',n:stamp()}});Object.keys(HOL).forEach(function(d){n.hol[d]={k:'put',n:stamp()}})}
+  return n}
 function markAllLocal(){if(!SYNC_ON)return;
   S.orders.forEach(function(o){if(!o.demo)S.outbox.orders[o.id]={k:'put',n:stamp()}});
   Object.keys(S.days).forEach(function(d){if(!S.days[d].demo)S.outbox.days[d]=stamp()});saveOutbox();scheduleSync(800)}
-function pendingCount(){return Object.keys(S.outbox.orders).length+Object.keys(S.outbox.days).length+(S.outbox.cfg?1:0)}
+function pendingCount(){return Object.keys(S.outbox.orders).length+Object.keys(S.outbox.days).length+Object.keys(S.outbox.menu).length+Object.keys(S.outbox.addons).length+Object.keys(S.outbox.hol).length}
 function typing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+// after a failed sync, try again by itself: 3s, 6s, 12s ... up to 60s (with some jitter); a success resets it
+function retryLater(){var f=S.sync.fails=(S.sync.fails||0)+1;scheduleSync(Math.min(60000,(CFG.retryBaseMs||3000)*Math.pow(2,f-1))*(0.8+Math.random()*0.4))}
 function scheduleSync(ms){if(!signedIn())return;clearTimeout(S.sync.timer);S.sync.timer=setTimeout(function(){syncNow()},ms);renderSyncBadge()}
-function isNetErr(e){return e instanceof TypeError&&/fetch|network|load failed|internet/i.test(String(e.message))}
+function isNetErr(e){return !!e&&e.name==='TypeError'&&/fetch|network|load failed|internet/i.test(String(e.message))}
 function thaiAuthErr(e){var m=String(e&&e.message||e);
   if(/Invalid login/i.test(m))return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
   if(isNetErr(e))return 'ต่อเน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
@@ -39,7 +53,7 @@ function rest(method,path,body,prefer,retried){
     return fetch(CFG.supabaseUrl+'/rest/v1/'+path,{method:method,headers:h,body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){
       if(r.status===401&&!retried)return ensureToken(true).then(function(){return rest(method,path,body,prefer,true)});
       if(r.status===401)throw authLost();
-      return r.text().then(function(t){if(!r.ok)throw new Error(r.status+' '+t.slice(0,160));return t?JSON.parse(t):null})})})}
+      return r.text().then(function(t){if(!r.ok){var er=new Error(r.status+' '+t.slice(0,160));er.status=r.status;throw er}return t?JSON.parse(t):null})})})}
 function fetchRole(){return rest('GET','members?select=role&user_id=eq.'+S.sync.session.uid).then(function(rows){
   if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ถูกลบหรือไม่ได้เป็นสมาชิกของร้านแล้ว ให้แอดมินตรวจสอบ')}
   S.sync.role=rows[0].role})}
@@ -66,6 +80,29 @@ function localOrder(r){return {id:r.id,date:r.sale_date,bill:r.bill_id,item:r.it
   pay:r.pay,disc:r.discount||0,price:r.price,cost:r.cost==null?null:r.cost,time:r.order_time?String(r.order_time).slice(0,5):null,ts:Date.parse(r.created_at)}}
 function sameOrder(a,b){return ['date','bill','item','temp','sweet','qty','cust','note','pay','disc','price','cost','time'].every(function(k){return a[k]===b[k]})&&a.addons.join()===b.addons.join()}
 
+// a request the server rejected as invalid for this row (not "try again later"): retrying the same row can never succeed
+function invalidReq(e){return !!e&&e.status>=400&&e.status<500&&[401,408,429].indexOf(e.status)<0}
+// upsert items [{key,id,row}] in chunks; if a chunk is rejected as invalid, send its rows one at a time so one bad row cannot block the rest.
+// rows that are still rejected are remembered in S.sync.bad (skipped until edited again) and reported after the sync.
+function upsertRows(path,items,onOk){
+  items=items.filter(function(it){return !S.sync.bad[it.key]});
+  var p=Promise.resolve(),pre='resolution=merge-duplicates,return=minimal';
+  chunk(items,200).forEach(function(c){p=p.then(function(){
+    return rest('POST',path,c.map(function(i){return i.row}),pre).then(function(){c.forEach(onOk)},function(e){
+      if(!invalidReq(e))throw e;
+      var q=Promise.resolve();
+      c.forEach(function(it){q=q.then(function(){return rest('POST',path,[it.row],pre).then(function(){onOk(it)},function(e2){if(!invalidReq(e2))throw e2;S.sync.bad[it.key]=String(e2.message).slice(0,120)})})});
+      return q})})});
+  return p}
+// queue -> server for one config kind (put rows via upsertRows, deletes via del(chunkOfIds)); an edit made while the request was in flight stays queued
+function pushCfg(p,kind,table,conflict,rowOf,del){
+  var q=S.outbox[kind],snap={},puts=[],dels=[];
+  Object.keys(q).forEach(function(id){var e=q[id];snap[id]=e.n;
+    if(e.k==='del')dels.push(id);else{var row=rowOf(id);if(row)puts.push({key:kind+':'+id,id:id,row:row});else delete q[id]}});
+  function done(id){if(q[id]&&q[id].n===snap[id])delete q[id]}
+  p=p.then(function(){return upsertRows(table+'?on_conflict='+conflict,puts,function(it){done(it.id)})});
+  chunk(dels,100).forEach(function(c){p=p.then(function(){return del(c)}).then(function(){c.forEach(done)})});
+  return p}
 function pushAll(){
   var ob=S.outbox,byId={};S.orders.forEach(function(o){byId[o.id]=o});
   var puts=[],dels=[],snap={};
@@ -73,23 +110,17 @@ function pushAll(){
     if(e.k==='del')dels.push(id);else if(byId[id])puts.push(byId[id]);else delete ob.orders[id]});
   function done(id){if(ob.orders[id]&&ob.orders[id].n===snap[id])delete ob.orders[id]}
   var p=Promise.resolve();
-  chunk(puts,200).forEach(function(c){p=p.then(function(){return rest('POST','orders?on_conflict=id',c.map(orderRow),'resolution=merge-duplicates,return=minimal').then(function(){c.forEach(function(o){done(o.id)})})})});
+  p=p.then(function(){return upsertRows('orders?on_conflict=id',puts.map(function(o){return {key:'orders:'+o.id,id:o.id,row:orderRow(o)}}),function(it){done(it.id)})});
   chunk(dels,100).forEach(function(c){p=p.then(function(){return rest('PATCH','orders?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal').then(function(){c.forEach(done)})})});
   var dates=Object.keys(ob.days);
   if(dates.length){var dsnap={};dates.forEach(function(d){dsnap[d]=ob.days[d]});
     p=p.then(function(){return rest('POST','sale_days?on_conflict=sale_date',dates.map(function(d){return {sale_date:d,tags:(S.days[d]&&S.days[d].tags)||[]}}),'resolution=merge-duplicates,return=minimal').then(function(){dates.forEach(function(d){if(ob.days[d]===dsnap[d])delete ob.days[d]})})})}
-  if(ob.cfg){var cn=ob.cfg;
-    if(S.sync.role!=='admin')ob.cfg=null;
-    else p=p.then(function(){
-      return rest('POST','menu_items?on_conflict=id',S.menu.map(function(m,i){return {id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
-    }).then(function(){
-      return S.menu.length?rest('PATCH','menu_items?deleted_at=is.null&id=not.in.('+S.menu.map(function(m){return m.id}).join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal'):null
-    }).then(function(){
-      return rest('POST','addons?on_conflict=id',S.addons.map(function(a,i){return {id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
-    }).then(function(){var hd=Object.keys(HOL);
-      var up=hd.length?rest('POST','holidays?on_conflict=holiday_date',hd.map(function(k){return {holiday_date:k,name:HOL[k]}}),'resolution=merge-duplicates,return=minimal'):Promise.resolve();
-      return up.then(function(){return rest('DELETE',hd.length?'holidays?holiday_date=not.in.('+hd.join(',')+')':'holidays?holiday_date=gte.1900-01-01',undefined,'return=minimal')})
-    }).then(function(){if(ob.cfg===cn)ob.cfg=null})}
+  if(S.sync.role!=='admin'){ob.menu={};ob.addons={};ob.hol={}}
+  else{
+    var soft=function(table){return function(c){return rest('PATCH',table+'?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal')}};
+    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
+    p=pushCfg(p,'addons','addons','id',function(id){var a=AMAP[id];return a&&{id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(S.addons.indexOf(a)+1)*10,deleted_at:null}},soft('addons'));
+    p=pushCfg(p,'hol','holidays','holiday_date',function(d){return HOL[d]!=null&&{holiday_date:d,name:HOL[d]}},function(c){return rest('DELETE','holidays?holiday_date=in.('+c.join(',')+')',undefined,'return=minimal')})}
   return p.then(function(){saveOutbox()})}
 
 function pullPaged(table,since){var out=[],limit=1000;
@@ -97,19 +128,30 @@ function pullPaged(table,since){var out=[],limit=1000;
     return rest('GET',q).then(function(rows){out=out.concat(rows);if(rows.length<limit)return out;var last=rows[rows.length-1].updated_at;return last===cur?out:next(last)})}
   return next(since)}
 function pullConfig(first){
-  return Promise.all([rest('GET','menu_items?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','addons?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','holidays?select=*')]).then(function(r){
-    var before=JSON.stringify([S.menu,S.addons,HOL]),keep=false;
-    if(r[0].length){
-      S.menu=r[0].map(function(x){var n={id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost};
-        var l=MAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
-      S.addons=r[1].map(function(x){var n={id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active};
-        var l=AMAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
-      var h={};r[2].forEach(function(x){h[x.holiday_date]=x.name});HOL=h;refreshMaps();persist();
-      if(keep){S.outbox.cfg=stamp();saveOutbox()}}
+  return Promise.all([rest('GET','menu_items?select=*&order=sort.asc'),rest('GET','addons?select=*&order=sort.asc'),rest('GET','holidays?select=*')]).then(function(r){
+    var before=JSON.stringify([S.menu,S.addons,HOL]),ob=S.outbox,keep=false;
+    // server rows win except items with a local edit that has not been sent yet (those stay as they are here); deleted rows disappear
+    function merge(local,rows,dirty,conv){
+      var byId={};local.forEach(function(x){byId[x.id]=x});var out=[],seen={};
+      rows.forEach(function(x){seen[x.id]=1;
+        if(dirty[x.id]){if(byId[x.id])out.push(byId[x.id]);return}
+        if(x.deleted_at)return;
+        var n=conv(x),l=byId[x.id];
+        if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;dirty[x.id]={k:'put',n:stamp()};keep=true}
+        out.push(n)});
+      local.forEach(function(l){if(!seen[l.id]&&dirty[l.id]&&dirty[l.id].k!=='del')out.push(l)});
+      return out}
+    if(r[0].length){   // an empty server means "not set up yet": keep what is here
+      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost}});
+      S.addons=merge(S.addons,r[1],ob.addons,function(x){return {id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active}});
+      var h={};r[2].forEach(function(x){if(!ob.hol[x.holiday_date])h[x.holiday_date]=x.name});
+      Object.keys(ob.hol).forEach(function(d){if(ob.hol[d].k!=='del'&&HOL[d]!=null)h[d]=HOL[d]});
+      HOL=h;refreshMaps();persist();
+      if(keep)saveOutbox()}
     return before!==JSON.stringify([S.menu,S.addons,HOL])})}
 function pullAll(){
   var first=S.sync.since==null,since=S.sync.since||{},changed=false,newO=since.o||null,newD=since.d||null;
-  var cfgP=S.outbox.cfg?Promise.resolve(false):pullConfig(first);
+  var cfgP=pullConfig(first);
   return cfgP.then(function(c){changed=c;return pullPaged('orders',since.o)}).then(function(rows){
     var byId={};S.orders.forEach(function(o,i){byId[o.id]=i});
     rows.forEach(function(r){if(!newO||r.updated_at>newO)newO=r.updated_at;
@@ -135,10 +177,12 @@ function syncNow(manual){
   if(navigator.onLine===false){S.sync.state='offline';renderSyncBadge();return Promise.resolve()}
   S.sync.state='busy';S.sync.err='';renderSyncBadge();
   var changed=false;
-  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.state='ok';S.sync.last=new Date().toISOString();saveOutbox();loadUsers()}).catch(function(e){
+  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.fails=0;S.sync.state='ok';S.sync.last=new Date().toISOString();
+    var nb=Object.keys(S.sync.bad).length;if(nb){S.sync.state='err';S.sync.err='มี '+nb+' รายการที่เซิร์ฟเวอร์ไม่รับ (ข้อมูลไม่ถูกต้อง) แก้ไขรายการนั้นแล้วระบบจะลองส่งใหม่'}
+    saveOutbox();loadUsers()}).catch(function(e){
     if(e&&e.auth){S.sync.state='off';S.sync.err='';S.sync.loginErr='หมดอายุการเข้าสู่ระบบ ให้เข้าสู่ระบบใหม่ (ข้อมูลในเครื่องยังอยู่ และรอส่งต่อหลังเข้าสู่ระบบ)'}
-    else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline'}
-    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160);if(!S.sync.session){S.sync.loginErr=S.sync.err;S.sync.state='off';S.sync.err=''}}
+    else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline';retryLater()}
+    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160);if(!invalidReq(e))retryLater();if(!S.sync.session){S.sync.loginErr=S.sync.err;S.sync.state='off';S.sync.err=''}}
     manual&&S.sync.state==='err'&&toast('ซิงค์ไม่สำเร็จ: '+S.sync.err);
   }).then(function(){S.sync.busy=null;
     if(!typing()&&(changed||S.screen==='settings'))render();else renderSyncBadge();
@@ -200,7 +244,7 @@ function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
     else{applyState({});persist()}
-    if(d.kv&&d.kv.outbox)S.outbox=d.kv.outbox;
+    S.outbox=normalizeOutbox(d.kv&&d.kv.outbox);
     if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null}
     ensureBakery();
     if(S.migrated)DB.replaceAll(S.orders,kvSnapshot());

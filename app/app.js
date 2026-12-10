@@ -135,7 +135,7 @@ function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1
 function ensureBakery(){
   if(S.bakeryDone)return;
   var have={};S.menu.forEach(function(m){have[m.id]=1});var add=bakeryItems().filter(function(b){return !have[b.id]});
-  S.bakeryDone=true;if(add.length){S.menu=S.menu.concat(add);refreshMaps();cfgChanged()}else persist()}
+  S.bakeryDone=true;if(add.length){S.menu=S.menu.concat(add);refreshMaps();add.forEach(function(b){cfgChanged('menu',b.id)})}else persist()}
 function defaultAddons(){return ADDONS0.map(function(a){var c=Object.assign({},a,{id:LEGACY[a.id]});c.cost=null;return c})}
 function hash4(str){var h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   for(var i=0,k;i<str.length;i++){k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179)}
@@ -207,22 +207,36 @@ function fixRep(){var o=repOptions(),r=S.rep;
 var CFG=window.HAMPRESSO_CONFIG||{};
 var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
 S.users=null;S.delAsk=null;S.userBusy=false;
-S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null};
-S.outbox={orders:{},days:{},cfg:null};
+S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null,fails:0,bad:{}};
+function newOutbox(){return {orders:{},days:{},menu:{},addons:{},hol:{}}}
+S.outbox=newOutbox();
 function stamp(){return Date.now()*1000+(SEQ++%1000)}
 function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
 function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
 function signedIn(){return SYNC_ON&&!!S.sync.session}
-function markOrder(id,k){if(!SYNC_ON)return;S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
+function markOrder(id,k){if(!SYNC_ON)return;delete S.sync.bad['orders:'+id];S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
 function markDay(date){if(!SYNC_ON)return;S.outbox.days[date]=stamp();saveOutbox();scheduleSync(1500)}
-function cfgChanged(){persist();if(!SYNC_ON)return;S.outbox.cfg=stamp();saveOutbox();scheduleSync(2500)}
+// menu/add-on/holiday edits are queued per item (kind: 'menu' | 'addons' | 'hol'), so two devices editing different items never overwrite each other
+function cfgChanged(kind,id,k){persist();if(!SYNC_ON||!kind)return;delete S.sync.bad[kind+':'+id];S.outbox[kind][id]={k:k||'put',n:stamp()};saveOutbox();scheduleSync(2500)}
+// queue every menu item, add-on and holiday (used after restoring a backup); prev* = what existed before, so removed ones get deleted on the server too
+function markAllCfg(prevMenu,prevHol){if(!SYNC_ON)return;var ob=S.outbox;
+  S.menu.forEach(function(m){ob.menu[m.id]={k:'put',n:stamp()}});S.addons.forEach(function(a){ob.addons[a.id]={k:'put',n:stamp()}});
+  Object.keys(HOL).forEach(function(d){ob.hol[d]={k:'put',n:stamp()}});
+  (prevMenu||[]).forEach(function(id){if(!MAP[id])ob.menu[id]={k:'del',n:stamp()}});
+  (prevHol||[]).forEach(function(d){if(HOL[d]==null)ob.hol[d]={k:'del',n:stamp()}});saveOutbox();scheduleSync(800)}
+// outboxes saved by older versions had a single "cfg" flag meaning "push the whole menu"
+function normalizeOutbox(ob){var n=newOutbox();ob=ob||{};['orders','days','menu','addons','hol'].forEach(function(k){if(ob[k])n[k]=ob[k]});
+  if(ob.cfg){S.menu.forEach(function(m){n.menu[m.id]={k:'put',n:stamp()}});S.addons.forEach(function(a){n.addons[a.id]={k:'put',n:stamp()}});Object.keys(HOL).forEach(function(d){n.hol[d]={k:'put',n:stamp()}})}
+  return n}
 function markAllLocal(){if(!SYNC_ON)return;
   S.orders.forEach(function(o){if(!o.demo)S.outbox.orders[o.id]={k:'put',n:stamp()}});
   Object.keys(S.days).forEach(function(d){if(!S.days[d].demo)S.outbox.days[d]=stamp()});saveOutbox();scheduleSync(800)}
-function pendingCount(){return Object.keys(S.outbox.orders).length+Object.keys(S.outbox.days).length+(S.outbox.cfg?1:0)}
+function pendingCount(){return Object.keys(S.outbox.orders).length+Object.keys(S.outbox.days).length+Object.keys(S.outbox.menu).length+Object.keys(S.outbox.addons).length+Object.keys(S.outbox.hol).length}
 function typing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+// after a failed sync, try again by itself: 3s, 6s, 12s ... up to 60s (with some jitter); a success resets it
+function retryLater(){var f=S.sync.fails=(S.sync.fails||0)+1;scheduleSync(Math.min(60000,(CFG.retryBaseMs||3000)*Math.pow(2,f-1))*(0.8+Math.random()*0.4))}
 function scheduleSync(ms){if(!signedIn())return;clearTimeout(S.sync.timer);S.sync.timer=setTimeout(function(){syncNow()},ms);renderSyncBadge()}
-function isNetErr(e){return e instanceof TypeError&&/fetch|network|load failed|internet/i.test(String(e.message))}
+function isNetErr(e){return !!e&&e.name==='TypeError'&&/fetch|network|load failed|internet/i.test(String(e.message))}
 function thaiAuthErr(e){var m=String(e&&e.message||e);
   if(/Invalid login/i.test(m))return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
   if(isNetErr(e))return 'ต่อเน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
@@ -244,7 +258,7 @@ function rest(method,path,body,prefer,retried){
     return fetch(CFG.supabaseUrl+'/rest/v1/'+path,{method:method,headers:h,body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){
       if(r.status===401&&!retried)return ensureToken(true).then(function(){return rest(method,path,body,prefer,true)});
       if(r.status===401)throw authLost();
-      return r.text().then(function(t){if(!r.ok)throw new Error(r.status+' '+t.slice(0,160));return t?JSON.parse(t):null})})})}
+      return r.text().then(function(t){if(!r.ok){var er=new Error(r.status+' '+t.slice(0,160));er.status=r.status;throw er}return t?JSON.parse(t):null})})})}
 function fetchRole(){return rest('GET','members?select=role&user_id=eq.'+S.sync.session.uid).then(function(rows){
   if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ถูกลบหรือไม่ได้เป็นสมาชิกของร้านแล้ว ให้แอดมินตรวจสอบ')}
   S.sync.role=rows[0].role})}
@@ -271,6 +285,29 @@ function localOrder(r){return {id:r.id,date:r.sale_date,bill:r.bill_id,item:r.it
   pay:r.pay,disc:r.discount||0,price:r.price,cost:r.cost==null?null:r.cost,time:r.order_time?String(r.order_time).slice(0,5):null,ts:Date.parse(r.created_at)}}
 function sameOrder(a,b){return ['date','bill','item','temp','sweet','qty','cust','note','pay','disc','price','cost','time'].every(function(k){return a[k]===b[k]})&&a.addons.join()===b.addons.join()}
 
+// a request the server rejected as invalid for this row (not "try again later"): retrying the same row can never succeed
+function invalidReq(e){return !!e&&e.status>=400&&e.status<500&&[401,408,429].indexOf(e.status)<0}
+// upsert items [{key,id,row}] in chunks; if a chunk is rejected as invalid, send its rows one at a time so one bad row cannot block the rest.
+// rows that are still rejected are remembered in S.sync.bad (skipped until edited again) and reported after the sync.
+function upsertRows(path,items,onOk){
+  items=items.filter(function(it){return !S.sync.bad[it.key]});
+  var p=Promise.resolve(),pre='resolution=merge-duplicates,return=minimal';
+  chunk(items,200).forEach(function(c){p=p.then(function(){
+    return rest('POST',path,c.map(function(i){return i.row}),pre).then(function(){c.forEach(onOk)},function(e){
+      if(!invalidReq(e))throw e;
+      var q=Promise.resolve();
+      c.forEach(function(it){q=q.then(function(){return rest('POST',path,[it.row],pre).then(function(){onOk(it)},function(e2){if(!invalidReq(e2))throw e2;S.sync.bad[it.key]=String(e2.message).slice(0,120)})})});
+      return q})})});
+  return p}
+// queue -> server for one config kind (put rows via upsertRows, deletes via del(chunkOfIds)); an edit made while the request was in flight stays queued
+function pushCfg(p,kind,table,conflict,rowOf,del){
+  var q=S.outbox[kind],snap={},puts=[],dels=[];
+  Object.keys(q).forEach(function(id){var e=q[id];snap[id]=e.n;
+    if(e.k==='del')dels.push(id);else{var row=rowOf(id);if(row)puts.push({key:kind+':'+id,id:id,row:row});else delete q[id]}});
+  function done(id){if(q[id]&&q[id].n===snap[id])delete q[id]}
+  p=p.then(function(){return upsertRows(table+'?on_conflict='+conflict,puts,function(it){done(it.id)})});
+  chunk(dels,100).forEach(function(c){p=p.then(function(){return del(c)}).then(function(){c.forEach(done)})});
+  return p}
 function pushAll(){
   var ob=S.outbox,byId={};S.orders.forEach(function(o){byId[o.id]=o});
   var puts=[],dels=[],snap={};
@@ -278,23 +315,17 @@ function pushAll(){
     if(e.k==='del')dels.push(id);else if(byId[id])puts.push(byId[id]);else delete ob.orders[id]});
   function done(id){if(ob.orders[id]&&ob.orders[id].n===snap[id])delete ob.orders[id]}
   var p=Promise.resolve();
-  chunk(puts,200).forEach(function(c){p=p.then(function(){return rest('POST','orders?on_conflict=id',c.map(orderRow),'resolution=merge-duplicates,return=minimal').then(function(){c.forEach(function(o){done(o.id)})})})});
+  p=p.then(function(){return upsertRows('orders?on_conflict=id',puts.map(function(o){return {key:'orders:'+o.id,id:o.id,row:orderRow(o)}}),function(it){done(it.id)})});
   chunk(dels,100).forEach(function(c){p=p.then(function(){return rest('PATCH','orders?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal').then(function(){c.forEach(done)})})});
   var dates=Object.keys(ob.days);
   if(dates.length){var dsnap={};dates.forEach(function(d){dsnap[d]=ob.days[d]});
     p=p.then(function(){return rest('POST','sale_days?on_conflict=sale_date',dates.map(function(d){return {sale_date:d,tags:(S.days[d]&&S.days[d].tags)||[]}}),'resolution=merge-duplicates,return=minimal').then(function(){dates.forEach(function(d){if(ob.days[d]===dsnap[d])delete ob.days[d]})})})}
-  if(ob.cfg){var cn=ob.cfg;
-    if(S.sync.role!=='admin')ob.cfg=null;
-    else p=p.then(function(){
-      return rest('POST','menu_items?on_conflict=id',S.menu.map(function(m,i){return {id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
-    }).then(function(){
-      return S.menu.length?rest('PATCH','menu_items?deleted_at=is.null&id=not.in.('+S.menu.map(function(m){return m.id}).join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal'):null
-    }).then(function(){
-      return rest('POST','addons?on_conflict=id',S.addons.map(function(a,i){return {id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
-    }).then(function(){var hd=Object.keys(HOL);
-      var up=hd.length?rest('POST','holidays?on_conflict=holiday_date',hd.map(function(k){return {holiday_date:k,name:HOL[k]}}),'resolution=merge-duplicates,return=minimal'):Promise.resolve();
-      return up.then(function(){return rest('DELETE',hd.length?'holidays?holiday_date=not.in.('+hd.join(',')+')':'holidays?holiday_date=gte.1900-01-01',undefined,'return=minimal')})
-    }).then(function(){if(ob.cfg===cn)ob.cfg=null})}
+  if(S.sync.role!=='admin'){ob.menu={};ob.addons={};ob.hol={}}
+  else{
+    var soft=function(table){return function(c){return rest('PATCH',table+'?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal')}};
+    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
+    p=pushCfg(p,'addons','addons','id',function(id){var a=AMAP[id];return a&&{id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(S.addons.indexOf(a)+1)*10,deleted_at:null}},soft('addons'));
+    p=pushCfg(p,'hol','holidays','holiday_date',function(d){return HOL[d]!=null&&{holiday_date:d,name:HOL[d]}},function(c){return rest('DELETE','holidays?holiday_date=in.('+c.join(',')+')',undefined,'return=minimal')})}
   return p.then(function(){saveOutbox()})}
 
 function pullPaged(table,since){var out=[],limit=1000;
@@ -302,19 +333,30 @@ function pullPaged(table,since){var out=[],limit=1000;
     return rest('GET',q).then(function(rows){out=out.concat(rows);if(rows.length<limit)return out;var last=rows[rows.length-1].updated_at;return last===cur?out:next(last)})}
   return next(since)}
 function pullConfig(first){
-  return Promise.all([rest('GET','menu_items?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','addons?select=*&deleted_at=is.null&order=sort.asc'),rest('GET','holidays?select=*')]).then(function(r){
-    var before=JSON.stringify([S.menu,S.addons,HOL]),keep=false;
-    if(r[0].length){
-      S.menu=r[0].map(function(x){var n={id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost};
-        var l=MAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
-      S.addons=r[1].map(function(x){var n={id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active};
-        var l=AMAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
-      var h={};r[2].forEach(function(x){h[x.holiday_date]=x.name});HOL=h;refreshMaps();persist();
-      if(keep){S.outbox.cfg=stamp();saveOutbox()}}
+  return Promise.all([rest('GET','menu_items?select=*&order=sort.asc'),rest('GET','addons?select=*&order=sort.asc'),rest('GET','holidays?select=*')]).then(function(r){
+    var before=JSON.stringify([S.menu,S.addons,HOL]),ob=S.outbox,keep=false;
+    // server rows win except items with a local edit that has not been sent yet (those stay as they are here); deleted rows disappear
+    function merge(local,rows,dirty,conv){
+      var byId={};local.forEach(function(x){byId[x.id]=x});var out=[],seen={};
+      rows.forEach(function(x){seen[x.id]=1;
+        if(dirty[x.id]){if(byId[x.id])out.push(byId[x.id]);return}
+        if(x.deleted_at)return;
+        var n=conv(x),l=byId[x.id];
+        if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;dirty[x.id]={k:'put',n:stamp()};keep=true}
+        out.push(n)});
+      local.forEach(function(l){if(!seen[l.id]&&dirty[l.id]&&dirty[l.id].k!=='del')out.push(l)});
+      return out}
+    if(r[0].length){   // an empty server means "not set up yet": keep what is here
+      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost}});
+      S.addons=merge(S.addons,r[1],ob.addons,function(x){return {id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active}});
+      var h={};r[2].forEach(function(x){if(!ob.hol[x.holiday_date])h[x.holiday_date]=x.name});
+      Object.keys(ob.hol).forEach(function(d){if(ob.hol[d].k!=='del'&&HOL[d]!=null)h[d]=HOL[d]});
+      HOL=h;refreshMaps();persist();
+      if(keep)saveOutbox()}
     return before!==JSON.stringify([S.menu,S.addons,HOL])})}
 function pullAll(){
   var first=S.sync.since==null,since=S.sync.since||{},changed=false,newO=since.o||null,newD=since.d||null;
-  var cfgP=S.outbox.cfg?Promise.resolve(false):pullConfig(first);
+  var cfgP=pullConfig(first);
   return cfgP.then(function(c){changed=c;return pullPaged('orders',since.o)}).then(function(rows){
     var byId={};S.orders.forEach(function(o,i){byId[o.id]=i});
     rows.forEach(function(r){if(!newO||r.updated_at>newO)newO=r.updated_at;
@@ -340,10 +382,12 @@ function syncNow(manual){
   if(navigator.onLine===false){S.sync.state='offline';renderSyncBadge();return Promise.resolve()}
   S.sync.state='busy';S.sync.err='';renderSyncBadge();
   var changed=false;
-  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.state='ok';S.sync.last=new Date().toISOString();saveOutbox();loadUsers()}).catch(function(e){
+  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.fails=0;S.sync.state='ok';S.sync.last=new Date().toISOString();
+    var nb=Object.keys(S.sync.bad).length;if(nb){S.sync.state='err';S.sync.err='มี '+nb+' รายการที่เซิร์ฟเวอร์ไม่รับ (ข้อมูลไม่ถูกต้อง) แก้ไขรายการนั้นแล้วระบบจะลองส่งใหม่'}
+    saveOutbox();loadUsers()}).catch(function(e){
     if(e&&e.auth){S.sync.state='off';S.sync.err='';S.sync.loginErr='หมดอายุการเข้าสู่ระบบ ให้เข้าสู่ระบบใหม่ (ข้อมูลในเครื่องยังอยู่ และรอส่งต่อหลังเข้าสู่ระบบ)'}
-    else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline'}
-    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160);if(!S.sync.session){S.sync.loginErr=S.sync.err;S.sync.state='off';S.sync.err=''}}
+    else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline';retryLater()}
+    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160);if(!invalidReq(e))retryLater();if(!S.sync.session){S.sync.loginErr=S.sync.err;S.sync.state='off';S.sync.err=''}}
     manual&&S.sync.state==='err'&&toast('ซิงค์ไม่สำเร็จ: '+S.sync.err);
   }).then(function(){S.sync.busy=null;
     if(!typing()&&(changed||S.screen==='settings'))render();else renderSyncBadge();
@@ -405,7 +449,7 @@ function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
     else{applyState({});persist()}
-    if(d.kv&&d.kv.outbox)S.outbox=d.kv.outbox;
+    S.outbox=normalizeOutbox(d.kv&&d.kv.outbox);
     if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null}
     ensureBakery();
     if(S.migrated)DB.replaceAll(S.orders,kvSnapshot());
@@ -561,6 +605,7 @@ function panelInner(){
   var favBtn=fav&&!sameFav(F,fav)?'<button class="chip fav" data-act="usefav" style="margin-top:8px">เมนูโปรดของ '+esc(F.cust)+': '+esc(favText(fav))+' · ใช้เลย</button>':'';
   var nextN=dayBills(S.workDate).length+1;
   var last=dayOrders(S.workDate).slice(-1)[0];
+  var NOTE='<div class="fld"><label for="note">โน้ต</label><input class="txt" id="note" data-in="note" value="'+esc(F.note)+'" placeholder="เช่น แยกน้ำแข็ง"></div>';
   var billChip=last&&!F.editId?'<button class="chip'+(F.addBill?' on':'')+'" data-act="addbill" aria-pressed="'+F.addBill+'">เพิ่มในบิลล่าสุด (บิล '+billNo(last)+' · '+sum(billLines(last).map(function(o){return o.qty}))+' แก้ว)</button>':'';
   var payChips=Object.keys(PAY).map(function(k){return '<button class="chip'+(F.pay===k?' on':'')+'" data-act="pay" data-v="'+k+'">'+PAY[k]+'</button>'}).join('');
   return '<div class="inner"><div class="head"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><div style="flex:1;min-width:0"><h2>'+esc(m.name)+'</h2><span class="pill '+m.cat+'">'+CATS[m.cat]+'</span>'+(F.editId?' <span class="pill extra">แก้ไขรายการ</span>':'')+'</div>'+
@@ -573,7 +618,7 @@ function panelInner(){
    '<div class="fld"><label for="cust">ชื่อลูกค้า (ถ้ามี)</label><input class="txt" id="cust" data-in="cust" list="regs" value="'+esc(F.cust)+'" placeholder="เช่น คุณเม้ง" autocomplete="off"><datalist id="regs">'+regulars().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'+(cu?'<div class="chips" style="margin-top:8px">'+cu+'</div>':'')+favBtn+'</div>'+
    '<div class="fld"><span class="lb">จ่ายด้วย</span><div class="chips">'+payChips+'</div></div>'+
    '<div class="row2"><div class="fld"><label for="disc">ส่วนลด (฿)</label><input class="txt" id="disc" data-in="disc" type="number" inputmode="numeric" min="0" value="'+(F.disc||'')+'" placeholder="0"></div>'+
-   (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div>':'<div class="fld"><label for="note">โน้ต</label><input class="txt" id="note" data-in="note" value="'+esc(F.note)+'" placeholder="เช่น แยกน้ำแข็ง"></div>')+'</div>'+
+   (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div></div>'+NOTE:NOTE+'</div>')+
    (billChip?'<div class="fld"><span class="lb">บิล</span><div class="chips">'+billChip+'</div></div>':'')+
    '<div class="sumrow"><span>รวมรายการนี้</span><b id="tot" class="num">'+baht(net(F))+'</b></div>'+
    '<button class="btn save" data-act="save">'+(F.editId?'บันทึกการแก้ไข':F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button></div>';
@@ -837,19 +882,19 @@ document.addEventListener('click',function(e){
   if(a==='repdetail'){S.rep.detail=(v==='true');render();return}
   if(a==='addhol'){var hd=document.getElementById('hdate').value,hn=document.getElementById('hname').value.trim();
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
-    HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
-  if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
+    HOL[hd]=hn;cfgChanged('hol',hd);render();toast('เพิ่มวันหยุดแล้ว');return}
+  if(a==='delhol'){delete HOL[v];cfgChanged('hol',v,'del');render();return}
   if(a==='addmenu'){var an=(document.getElementById('nm-'+v).value||'').trim(),ah=document.getElementById('nh-'+v).value,ai=v==='bakery'?'':document.getElementById('ni-'+v).value;
     if(!an){toast('ใส่ชื่อเมนูก่อนนะ');return}
     if(ah===''&&ai===''){toast('ใส่ราคาอย่างน้อยหนึ่งแบบ (ร้อนหรือเย็น)');return}
     if(S.menu.some(function(m){return m.cat===v&&m.name.toLowerCase()===an.toLowerCase()})){toast('มีเมนูชื่อนี้ในหมวดนี้แล้ว');return}
     var nm={id:uuid(),cat:v,name:an,hot:ah===''?null:Math.max(0,Number(ah)),ice:ai===''?null:Math.max(0,Number(ai)),rec:false,active:true,cost:null},at=-1;
     S.menu.forEach(function(m,i){if(m.cat===v)at=i});if(at<0)S.menu.push(nm);else S.menu.splice(at+1,0,nm);
-    refreshMaps();cfgChanged();render();toast('เพิ่มเมนูแล้ว');return}
+    refreshMaps();cfgChanged('menu',nm.id);render();toast('เพิ่มเมนูแล้ว');return}
   if(a==='delmenu'){var dm0=MAP[id];if(!dm0)return;
     if(S.orders.some(function(o){return o.item===id})){S.delAsk=null;toast('ลบไม่ได้ เมนูนี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
     if(S.delAsk!==id){S.delAsk=id;render();return}
-    S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged();render();toast('ลบเมนูแล้ว');return}
+    S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged('menu',id,'del');render();toast('ลบเมนูแล้ว');return}
   if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
     if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
     S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
@@ -871,11 +916,11 @@ document.addEventListener('click',function(e){
   if(a==='dlbackup'){S.lastBackup=todayStr();persist();var ok=download('hampresso-backup-'+todayStr()+'.json',JSON.stringify(snapshot()),'application/json');toast(ok?'ดาวน์โหลดไฟล์สำรองแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');render();return}
   if(a==='dlcsv'){var ok2=download('hampresso-sales-'+todayStr()+'.csv',csvText(),'text/csv;charset=utf-8');toast(ok2?'ดาวน์โหลดรายการขายแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');return}
   if(a==='cancelimport'){S.pendingImport=null;render();return}
-  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;applyState(pi.d);markAllLocal();DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
+  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;var pm=S.menu.map(function(m){return m.id}),ph=Object.keys(HOL);applyState(pi.d);markAllLocal();markAllCfg(pm,ph);DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
   if(a==='loaddemo'){if(loadDemo()){render();toast('โหลดข้อมูลตัวอย่างแล้ว')}return}
   if(a==='cleardemo'){clearDemo();render();toast('ลบข้อมูลตัวอย่างแล้ว');return}
   if(a==='wipe'){
-    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox={orders:{},days:{},cfg:null};S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
+    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox=newOutbox();S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
     else{S.wipeAsk=true;render()}return}
 });
 document.addEventListener('input',function(e){
@@ -885,11 +930,11 @@ document.addEventListener('input',function(e){
   else if(k==='cust'&&F){F.cust=el.value}
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
-  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
-  else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged()}}
-  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
-  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged()}
-  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged()}
+  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',m.id)}
+  else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged('menu',el.getAttribute('data-id'))}}
+  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',el.getAttribute('data-id'))}
+  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
+  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
@@ -900,8 +945,8 @@ document.addEventListener('change',function(e){
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
-  else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged();render()}
-  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged()}
+  else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged('menu',mm.id);render()}
+  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('menu',el.getAttribute('data-id'))}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}
   if(e.key==='Enter'&&e.target&&e.target.id==='sync-pw'){var b=document.querySelector('[data-act=signin]');if(b)b.click()}});

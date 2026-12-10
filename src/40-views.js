@@ -41,6 +41,7 @@ function panelInner(){
   var favBtn=fav&&!sameFav(F,fav)?'<button class="chip fav" data-act="usefav" style="margin-top:8px">เมนูโปรดของ '+esc(F.cust)+': '+esc(favText(fav))+' · ใช้เลย</button>':'';
   var nextN=dayBills(S.workDate).length+1;
   var last=dayOrders(S.workDate).slice(-1)[0];
+  var NOTE='<div class="fld"><label for="note">โน้ต</label><input class="txt" id="note" data-in="note" value="'+esc(F.note)+'" placeholder="เช่น แยกน้ำแข็ง"></div>';
   var billChip=last&&!F.editId?'<button class="chip'+(F.addBill?' on':'')+'" data-act="addbill" aria-pressed="'+F.addBill+'">เพิ่มในบิลล่าสุด (บิล '+billNo(last)+' · '+sum(billLines(last).map(function(o){return o.qty}))+' แก้ว)</button>':'';
   var payChips=Object.keys(PAY).map(function(k){return '<button class="chip'+(F.pay===k?' on':'')+'" data-act="pay" data-v="'+k+'">'+PAY[k]+'</button>'}).join('');
   return '<div class="inner"><div class="head"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><div style="flex:1;min-width:0"><h2>'+esc(m.name)+'</h2><span class="pill '+m.cat+'">'+CATS[m.cat]+'</span>'+(F.editId?' <span class="pill extra">แก้ไขรายการ</span>':'')+'</div>'+
@@ -53,7 +54,7 @@ function panelInner(){
    '<div class="fld"><label for="cust">ชื่อลูกค้า (ถ้ามี)</label><input class="txt" id="cust" data-in="cust" list="regs" value="'+esc(F.cust)+'" placeholder="เช่น คุณเม้ง" autocomplete="off"><datalist id="regs">'+regulars().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'+(cu?'<div class="chips" style="margin-top:8px">'+cu+'</div>':'')+favBtn+'</div>'+
    '<div class="fld"><span class="lb">จ่ายด้วย</span><div class="chips">'+payChips+'</div></div>'+
    '<div class="row2"><div class="fld"><label for="disc">ส่วนลด (฿)</label><input class="txt" id="disc" data-in="disc" type="number" inputmode="numeric" min="0" value="'+(F.disc||'')+'" placeholder="0"></div>'+
-   (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div>':'<div class="fld"><label for="note">โน้ต</label><input class="txt" id="note" data-in="note" value="'+esc(F.note)+'" placeholder="เช่น แยกน้ำแข็ง"></div>')+'</div>'+
+   (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div></div>'+NOTE:NOTE+'</div>')+
    (billChip?'<div class="fld"><span class="lb">บิล</span><div class="chips">'+billChip+'</div></div>':'')+
    '<div class="sumrow"><span>รวมรายการนี้</span><b id="tot" class="num">'+baht(net(F))+'</b></div>'+
    '<button class="btn save" data-act="save">'+(F.editId?'บันทึกการแก้ไข':F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button></div>';

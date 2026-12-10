@@ -1,0 +1,127 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { boot, until, readKV, seedKV, sleep } from './harness.mjs';
+import { fakeSupabase, SUPABASE_URL } from './fake-supabase.mjs';
+
+const apps = [];
+after(() => apps.forEach((a) => a.close()));
+
+const CONFIG = { supabaseUrl: SUPABASE_URL, supabaseKey: 'sb_publishable_test', retryBaseMs: 40 };
+const synced = (app) => app.$('#syncbadge').textContent.includes('ซิงค์แล้ว');
+
+// an admin signed in on a server that already holds the shop's menu
+async function signedInAdmin(opts = {}) {
+  const srv = fakeSupabase();
+  const app = await boot({ config: CONFIG, fetchImpl: srv.fetchImpl, ...opts });
+  apps.push(app);
+  srv.seedMenu(await readKV(app.w, 'menu'));
+  await app.signIn();
+  await until(() => synced(app), 'first sync');
+  return { app, srv, menu: await readKV(app.w, 'menu') };
+}
+const coffee = (menu) => menu.filter((m) => m.cat === 'coffee' && m.hot != null);
+
+test('editing one menu item sends just that item', async () => {
+  const { app, srv, menu } = await signedInAdmin();
+  const [a] = coffee(menu);
+  srv.log.length = 0;
+  await app.tab('settings');
+  await app.setValue(`[data-in=mprice][data-id="${a.id}"][data-f=hot]`, '99');
+  await until(() => srv.writes('POST', 'menu_items').length > 0, 'menu push');
+  const rows = srv.writes('POST', 'menu_items').flatMap((w) => w.rows);
+  assert.equal(rows.length, 1, 'only the edited item is sent, not the whole menu');
+  assert.equal(rows[0].id, a.id);
+  assert.equal(rows[0].price_hot, 99);
+});
+
+test("another device's edit to a different item is kept (not overwritten by ours)", async () => {
+  const { app, srv, menu } = await signedInAdmin();
+  const [a, b] = coffee(menu);
+  srv.edit('menu_items', b.id, { name: 'Renamed elsewhere' });
+  await app.tab('settings');
+  await app.setValue(`[data-in=mprice][data-id="${a.id}"][data-f=hot]`, '77');
+  await until(() => srv.tables.menu_items.get(a.id).price_hot === 77, 'our edit on the server');
+  const nameInput = () => app.$(`[data-in=mname][data-id="${b.id}"]`);
+  await until(() => nameInput() && nameInput().value === 'Renamed elsewhere', 'their edit pulled into the app');
+  assert.equal(srv.tables.menu_items.get(b.id).name, 'Renamed elsewhere', 'the server still has their name');
+  assert.equal(srv.tables.menu_items.get(a.id).price_hot, 77);
+});
+
+test('a deleted menu item is soft-deleted on the server and stays gone', async () => {
+  const { app, srv } = await signedInAdmin();
+  await app.tab('settings');
+  await app.setValue('#nm-coffee', 'Test Latte');
+  await app.setValue('#nh-coffee', '45');
+  await app.click('[data-act=addmenu][data-v=coffee]');
+  const row = await until(() => [...srv.tables.menu_items.values()].find((r) => r.name === 'Test Latte'), 'new item on the server');
+  await app.click(`[data-act=delmenu][data-id="${row.id}"]`);   // first click asks to confirm
+  await app.click(`[data-act=delmenu][data-id="${row.id}"]`);
+  await until(() => srv.tables.menu_items.get(row.id).deleted_at, 'soft delete on the server');
+  assert.ok([...srv.tables.menu_items.values()].filter((r) => r.id !== row.id).every((r) => !r.deleted_at), 'other items untouched');
+  // another pull must not bring it back
+  const pulls = srv.reads.menu_items;
+  app.w.dispatchEvent(new app.w.Event('online'));
+  await until(() => srv.reads.menu_items > pulls, 'another pull');
+  await sleep(100);
+  assert.ok(!app.$$('[data-in=mname]').some((i) => i.value === 'Test Latte'));
+});
+
+test('a failed sync retries by itself and the order arrives', async () => {
+  const { app, srv } = await signedInAdmin();
+  srv.faults.down = true;
+  await app.tab('record');
+  await app.cat('coffee'); await app.pick('Mocha'); await app.save();
+  await until(() => app.$('#syncbadge').textContent.includes('ออฟไลน์'), 'offline badge');
+  assert.equal(srv.tables.orders.size, 0);
+  srv.faults.down = false;                       // network is back; nobody touches the app
+  await until(() => srv.tables.orders.size === 1, 'automatic retry');
+  await until(() => synced(app), 'badge back to synced');
+});
+
+test('server errors (HTTP 503) are retried too', async () => {
+  const { app, srv } = await signedInAdmin();
+  srv.faults.failNext = 2;
+  await app.tab('record');
+  await app.cat('coffee'); await app.pick('Latte'); await app.save();
+  await until(() => srv.tables.orders.size === 1, 'order after two 503s');
+  assert.equal(srv.faults.failNext, 0);
+});
+
+test('one rejected order does not block the others, and fixing it sends it', async () => {
+  const { app, srv } = await signedInAdmin();
+  srv.faults.down = true;                        // queue two orders so they travel in the same request
+  await app.tab('record');
+  await app.cat('coffee');
+  await app.pick('Americano'); await app.setValue('[data-in=note]', 'BAD'); await app.save();
+  await app.pick('Latte'); await app.save();
+  srv.faults.reject = (r, table) => table === 'orders' && r.note === 'BAD';
+  srv.faults.down = false;
+  await until(() => srv.tables.orders.size === 1, 'the good order');
+  assert.equal([...srv.tables.orders.values()][0].note, '');
+  await until(() => app.$('#syncbadge').textContent.includes('ซิงค์ไม่สำเร็จ'), 'error shown for the rejected one');
+  // fix the bad one: it is queued again and goes through
+  const bad = app.rows().find((r) => r.textContent.includes('Americano'));
+  await app.click(bad.querySelector('[data-act=edit]'));
+  await app.setValue('[data-in=note]', 'fixed');
+  await app.save();
+  await until(() => srv.tables.orders.size === 2, 'the fixed order');
+});
+
+test('an outbox saved by the old version (single "cfg" flag) is converted to per-item queues', async () => {
+  const srv = fakeSupabase();
+  const app = await boot({
+    config: CONFIG, fetchImpl: srv.fetchImpl,
+    preseed: (w) => seedKV(w, { outbox: { orders: {}, days: {}, cfg: 1234567 } }),
+  });
+  apps.push(app);
+  const menu = await readKV(app.w, 'menu');
+  srv.seedMenu(menu);
+  await app.signIn();
+  await until(() => synced(app), 'sync');
+  const sent = new Set(srv.writes('POST', 'menu_items').flatMap((w) => w.rows.map((r) => r.id)));
+  assert.equal(sent.size, menu.length, 'every menu item was queued and sent');
+  assert.ok(srv.writes('POST', 'addons').length > 0, 'add-ons were sent');
+  const ob = await readKV(app.w, 'outbox');
+  assert.equal(ob.cfg, undefined);
+  assert.deepEqual(ob.menu, {});
+});

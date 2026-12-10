@@ -61,19 +61,19 @@ document.addEventListener('click',function(e){
   if(a==='repdetail'){S.rep.detail=(v==='true');render();return}
   if(a==='addhol'){var hd=document.getElementById('hdate').value,hn=document.getElementById('hname').value.trim();
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
-    HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
-  if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
+    HOL[hd]=hn;cfgChanged('hol',hd);render();toast('เพิ่มวันหยุดแล้ว');return}
+  if(a==='delhol'){delete HOL[v];cfgChanged('hol',v,'del');render();return}
   if(a==='addmenu'){var an=(document.getElementById('nm-'+v).value||'').trim(),ah=document.getElementById('nh-'+v).value,ai=v==='bakery'?'':document.getElementById('ni-'+v).value;
     if(!an){toast('ใส่ชื่อเมนูก่อนนะ');return}
     if(ah===''&&ai===''){toast('ใส่ราคาอย่างน้อยหนึ่งแบบ (ร้อนหรือเย็น)');return}
     if(S.menu.some(function(m){return m.cat===v&&m.name.toLowerCase()===an.toLowerCase()})){toast('มีเมนูชื่อนี้ในหมวดนี้แล้ว');return}
     var nm={id:uuid(),cat:v,name:an,hot:ah===''?null:Math.max(0,Number(ah)),ice:ai===''?null:Math.max(0,Number(ai)),rec:false,active:true,cost:null},at=-1;
     S.menu.forEach(function(m,i){if(m.cat===v)at=i});if(at<0)S.menu.push(nm);else S.menu.splice(at+1,0,nm);
-    refreshMaps();cfgChanged();render();toast('เพิ่มเมนูแล้ว');return}
+    refreshMaps();cfgChanged('menu',nm.id);render();toast('เพิ่มเมนูแล้ว');return}
   if(a==='delmenu'){var dm0=MAP[id];if(!dm0)return;
     if(S.orders.some(function(o){return o.item===id})){S.delAsk=null;toast('ลบไม่ได้ เมนูนี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
     if(S.delAsk!==id){S.delAsk=id;render();return}
-    S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged();render();toast('ลบเมนูแล้ว');return}
+    S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged('menu',id,'del');render();toast('ลบเมนูแล้ว');return}
   if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
     if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
     S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
@@ -95,11 +95,11 @@ document.addEventListener('click',function(e){
   if(a==='dlbackup'){S.lastBackup=todayStr();persist();var ok=download('hampresso-backup-'+todayStr()+'.json',JSON.stringify(snapshot()),'application/json');toast(ok?'ดาวน์โหลดไฟล์สำรองแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');render();return}
   if(a==='dlcsv'){var ok2=download('hampresso-sales-'+todayStr()+'.csv',csvText(),'text/csv;charset=utf-8');toast(ok2?'ดาวน์โหลดรายการขายแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');return}
   if(a==='cancelimport'){S.pendingImport=null;render();return}
-  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;applyState(pi.d);markAllLocal();DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
+  if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;var pm=S.menu.map(function(m){return m.id}),ph=Object.keys(HOL);applyState(pi.d);markAllLocal();markAllCfg(pm,ph);DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
   if(a==='loaddemo'){if(loadDemo()){render();toast('โหลดข้อมูลตัวอย่างแล้ว')}return}
   if(a==='cleardemo'){clearDemo();render();toast('ลบข้อมูลตัวอย่างแล้ว');return}
   if(a==='wipe'){
-    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox={orders:{},days:{},cfg:null};S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
+    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox=newOutbox();S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
     else{S.wipeAsk=true;render()}return}
 });
 document.addEventListener('input',function(e){
@@ -109,11 +109,11 @@ document.addEventListener('input',function(e){
   else if(k==='cust'&&F){F.cust=el.value}
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
-  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
-  else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged()}}
-  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
-  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged()}
-  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged()}
+  else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',m.id)}
+  else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged('menu',el.getAttribute('data-id'))}}
+  else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',el.getAttribute('data-id'))}
+  else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
+  else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
@@ -124,8 +124,8 @@ document.addEventListener('change',function(e){
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
-  else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged();render()}
-  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged()}
+  else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged('menu',mm.id);render()}
+  else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('menu',el.getAttribute('data-id'))}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}
   if(e.key==='Enter'&&e.target&&e.target.id==='sync-pw'){var b=document.querySelector('[data-act=signin]');if(b)b.click()}});
