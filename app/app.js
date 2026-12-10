@@ -360,7 +360,8 @@ function syncCard(){
   return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p style="margin:0 0 4px"><b>'+esc(s.session.username||s.session.email||'')+'</b> · '+roleLabel(s.role)+'</p>'+
     '<p class="note" style="margin:0 0 10px">สถานะ: '+esc(syncLabel())+(s.state==='err'&&s.err?' ('+esc(s.err)+')':'')+(s.last?' · ล่าสุด '+new Date(s.last).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'')+
     (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='admin'?'<br>ผู้ช่วยแก้ราคา/ต้นทุนไม่ได้ ค่าที่แก้ในเครื่องจะกลับไปเป็นตามที่แอดมินตั้ง':'')+'</p>'+
-    '<div class="chips"><button class="btn small" data-act="syncnow">ซิงค์ตอนนี้</button><button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
+    '<p class="note" style="margin:0 0 10px">ซิงค์ให้อัตโนมัติ ไม่ต้องกดอะไร จดตอนไม่มีเน็ตได้ ข้อมูลจะถูกส่งเมื่อกลับมาออนไลน์</p>'+
+    '<div class="chips">'+(s.state==='err'?'<button class="btn small" data-act="syncnow">ลองซิงค์ใหม่</button>':'')+'<button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
 function usersCard(){
   if(!signedIn())return '';var s=S.sync;
   var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input class="txt" type="password" id="cp-cur" autocomplete="current-password"></div>'+
