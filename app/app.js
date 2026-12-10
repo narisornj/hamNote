@@ -197,7 +197,8 @@ function fixRep(){var o=repOptions(),r=S.rep;
 /* ---------- ซิงค์กับ Supabase (REST ตรง ๆ ไม่ใช้ไลบรารี) ใช้แบบออฟไลน์ก่อน: จดในเครื่องเสมอ แล้วส่งขึ้นเมื่อมีเน็ต ---------- */
 var CFG=window.HAMPRESSO_CONFIG||{};
 var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
-S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',emailDraft:'',busy:null,again:false,timer:null};
+S.users=null;S.delAsk=null;S.userBusy=false;
+S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null};
 S.outbox={orders:{},days:{},cfg:null};
 function stamp(){return Date.now()*1000+(SEQ++%1000)}
 function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
@@ -221,7 +222,7 @@ function thaiAuthErr(e){var m=String(e&&e.message||e);
 function authFetch(path,body){
   return fetch(CFG.supabaseUrl+'/auth/v1/'+path,{method:'POST',headers:{apikey:CFG.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
     return r.json().then(function(j){if(!r.ok){var e=new Error(j.error_description||j.msg||j.message||('HTTP '+r.status));e.status=r.status;throw e}return j})})}
-function setSession(j){S.sync.session={access:j.access_token,refresh:j.refresh_token,exp:j.expires_at?j.expires_at*1000:Date.now()+(j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||(S.sync.session&&S.sync.session.uid),email:(j.user&&j.user.email)||(S.sync.session&&S.sync.session.email)}}
+function setSession(j){S.sync.session={access:j.access_token,refresh:j.refresh_token,exp:j.expires_at?j.expires_at*1000:Date.now()+(j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||(S.sync.session&&S.sync.session.uid),username:S.sync.session&&S.sync.session.username,email:(j.user&&j.user.email)||(S.sync.session&&S.sync.session.email)}}
 function authLost(){S.sync.session=null;S.sync.role=null;saveOutbox();var e=new Error('auth');e.auth=true;return e}
 function ensureToken(force){var s=S.sync.session;if(!s)return Promise.reject(authLost());
   if(!force&&s.exp-Date.now()>60000)return Promise.resolve(s.access);
@@ -236,11 +237,23 @@ function rest(method,path,body,prefer,retried){
       if(r.status===401)throw authLost();
       return r.text().then(function(t){if(!r.ok)throw new Error(r.status+' '+t.slice(0,160));return t?JSON.parse(t):null})})})}
 function fetchRole(){return rest('GET','members?select=role&user_id=eq.'+S.sync.session.uid).then(function(rows){
-  if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ยังไม่ได้เป็นสมาชิกของร้าน ให้เจ้าของเพิ่มสิทธิ์ก่อน')}
+  if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ถูกลบหรือไม่ได้เป็นสมาชิกของร้านแล้ว ให้แอดมินตรวจสอบ')}
   S.sync.role=rows[0].role})}
-function signIn(email,pw){
-  return authFetch('token?grant_type=password',{email:email,password:pw}).then(function(j){setSession(j);return fetchRole()}).then(function(){
-    if(S.sync.since==null)markAllLocal();saveOutbox();S.sync.state='idle';scheduleSync(200)})}
+function fnCall(body,needAuth){
+  return (needAuth?ensureToken():Promise.resolve(CFG.supabaseKey)).then(function(tok){
+    return fetch(CFG.supabaseUrl+'/functions/v1/admin-users',{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)})}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok||j.error){var e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}return j})})}
+function signIn(username,pw){
+  return fnCall({action:'login',username:username,password:pw},false).then(function(j){
+    setSession(j.session);S.sync.session.username=j.username;S.sync.role=j.role;
+    if(S.sync.since==null)markAllLocal();saveOutbox();S.sync.state='idle';scheduleSync(200);loadUsers()})}
+function roleLabel(r){return r==='admin'?'แอดมิน (เจ้าของร้าน)':'ผู้ช่วย'}
+function loadUsers(){
+  if(!signedIn()||S.sync.role!=='admin'){S.users=null;return Promise.resolve()}
+  return rest('GET','members?select=user_id,username,role,created_at&order=created_at.asc').then(function(rows){S.users=rows;if(S.screen==='settings'&&!typing())render()},function(){})}
+function userAct(body,okMsg,after){
+  if(S.userBusy)return;S.userBusy=true;
+  fnCall(body,true).then(function(){toast(okMsg);if(after)after();return loadUsers()},function(e){toast(e.message||'ไม่สำเร็จ')}).then(function(){S.userBusy=false;S.delAsk=null;render()})}
 
 function chunk(a,n){var o=[];for(var i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
 function orderRow(o){return {id:o.id,sale_date:o.date,bill_id:o.bill,item_id:o.item,temp:o.temp,sweetness:o.sweet,addon_ids:o.addons,qty:o.qty,customer:o.cust||'',note:o.note||'',
@@ -262,7 +275,7 @@ function pushAll(){
   if(dates.length){var dsnap={};dates.forEach(function(d){dsnap[d]=ob.days[d]});
     p=p.then(function(){return rest('POST','sale_days?on_conflict=sale_date',dates.map(function(d){return {sale_date:d,tags:(S.days[d]&&S.days[d].tags)||[]}}),'resolution=merge-duplicates,return=minimal').then(function(){dates.forEach(function(d){if(ob.days[d]===dsnap[d])delete ob.days[d]})})})}
   if(ob.cfg){var cn=ob.cfg;
-    if(S.sync.role!=='owner')ob.cfg=null;
+    if(S.sync.role!=='admin')ob.cfg=null;
     else p=p.then(function(){
       return rest('POST','menu_items?on_conflict=id',S.menu.map(function(m,i){return {id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
     }).then(function(){
@@ -282,9 +295,9 @@ function pullConfig(first){
     var before=JSON.stringify([S.menu,S.addons,HOL]),keep=false;
     if(r[0].length){
       S.menu=r[0].map(function(x){var n={id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost};
-        var l=MAP[x.id];if(first&&S.sync.role==='owner'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
+        var l=MAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
       S.addons=r[1].map(function(x){var n={id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active};
-        var l=AMAP[x.id];if(first&&S.sync.role==='owner'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
+        var l=AMAP[x.id];if(first&&S.sync.role==='admin'&&l&&l.cost!=null&&n.cost==null){n.cost=l.cost;keep=true}return n});
       var h={};r[2].forEach(function(x){h[x.holiday_date]=x.name});HOL=h;refreshMaps();persist();
       if(keep){S.outbox.cfg=stamp();saveOutbox()}}
     return before!==JSON.stringify([S.menu,S.addons,HOL])})}
@@ -316,10 +329,10 @@ function syncNow(manual){
   if(navigator.onLine===false){S.sync.state='offline';renderSyncBadge();return Promise.resolve()}
   S.sync.state='busy';S.sync.err='';renderSyncBadge();
   var changed=false;
-  S.sync.busy=pushAll().then(function(){return pullAll()}).then(function(c){changed=c;S.sync.state='ok';S.sync.last=new Date().toISOString();saveOutbox()}).catch(function(e){
+  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.state='ok';S.sync.last=new Date().toISOString();saveOutbox();loadUsers()}).catch(function(e){
     if(e&&e.auth){S.sync.state='off';S.sync.err='';S.sync.loginErr='หมดอายุการเข้าสู่ระบบ ให้เข้าสู่ระบบใหม่ (ข้อมูลในเครื่องยังอยู่ และรอส่งต่อหลังเข้าสู่ระบบ)'}
     else if(isNetErr(e)||navigator.onLine===false){S.sync.state='offline'}
-    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160)}
+    else{S.sync.state='err';S.sync.err=String(e&&e.message||e).slice(0,160);if(!S.sync.session){S.sync.loginErr=S.sync.err;S.sync.state='off';S.sync.err=''}}
     manual&&S.sync.state==='err'&&toast('ซิงค์ไม่สำเร็จ: '+S.sync.err);
   }).then(function(){S.sync.busy=null;
     if(!typing()&&(changed||S.screen==='settings'))render();else renderSyncBadge();
@@ -336,16 +349,37 @@ function renderSyncBadge(){var b=document.getElementById('syncbadge');if(!b)retu
   b.textContent='☁ '+syncLabel();b.className='syncbadge '+(S.sync.state==='err'?'err':S.sync.state==='offline'||pendingCount()?'wait':'ok')}
 function syncCard(){
   if(!SYNC_ON)return '';var s=S.sync;
-  if(!s.session)return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p class="note" style="margin:0 0 10px">ไม่บังคับ แอปจดและทำรายงานได้ตามปกติโดยไม่ต้องเข้าสู่ระบบ เข้าสู่ระบบเมื่ออยากให้ทุกเครื่องเห็นข้อมูลเดียวกันและมีข้อมูลสำรองบนคลาวด์ (บัญชีที่เจ้าของร้านสร้างให้)</p>'+
-    '<div class="fld"><label for="sync-email">อีเมล</label><input type="email" id="sync-email" autocomplete="username" value="'+esc(s.emailDraft||'')+'"></div>'+
+  if(!s.session)return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p class="note" style="margin:0 0 10px">ไม่บังคับ แอปจดและทำรายงานได้ตามปกติโดยไม่ต้องเข้าสู่ระบบ เข้าสู่ระบบเมื่ออยากให้ทุกเครื่องเห็นข้อมูลเดียวกันและมีข้อมูลสำรองบนคลาวด์ ใช้ชื่อผู้ใช้และรหัสผ่านที่แอดมิน (เจ้าของร้าน) สร้างให้</p>'+
+    '<div class="fld"><label for="sync-user">ชื่อผู้ใช้</label><input type="text" id="sync-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(s.userDraft||'')+'"></div>'+
     '<div class="fld"><label for="sync-pw">รหัสผ่าน</label><input type="password" id="sync-pw" autocomplete="current-password"></div>'+
     (s.loginErr?'<p class="note" style="color:var(--bad);margin:6px 0">'+esc(s.loginErr)+'</p>':'')+
     '<button class="btn small" data-act="signin"'+(s.state==='busy'?' disabled':'')+'>'+(s.state==='busy'?'กำลังเข้าสู่ระบบ...':'เข้าสู่ระบบ')+'</button></section>';
   var n=pendingCount();
-  return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p style="margin:0 0 4px"><b>'+esc(s.session.email||'')+'</b> · '+(s.role==='owner'?'เจ้าของ':'ผู้ช่วย')+'</p>'+
+  return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p style="margin:0 0 4px"><b>'+esc(s.session.username||s.session.email||'')+'</b> · '+roleLabel(s.role)+'</p>'+
     '<p class="note" style="margin:0 0 10px">สถานะ: '+esc(syncLabel())+(s.state==='err'&&s.err?' ('+esc(s.err)+')':'')+(s.last?' · ล่าสุด '+new Date(s.last).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'')+
-    (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='owner'?'<br>ผู้ช่วยแก้ราคา/ต้นทุนไม่ได้ ค่าที่แก้ในเครื่องจะกลับไปเป็นตามที่เจ้าของตั้ง':'')+'</p>'+
-    '<div class="chips"><button class="btn small" data-act="syncnow">ซิงค์ตอนนี้</button><button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'}
+    (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='admin'?'<br>ผู้ช่วยแก้ราคา/ต้นทุนไม่ได้ ค่าที่แก้ในเครื่องจะกลับไปเป็นตามที่แอดมินตั้ง':'')+'</p>'+
+    '<div class="chips"><button class="btn small" data-act="syncnow">ซิงค์ตอนนี้</button><button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
+function usersCard(){
+  if(!signedIn())return '';var s=S.sync;
+  var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input type="password" id="cp-cur" autocomplete="current-password"></div>'+
+    '<div class="fld"><label for="cp-new">รหัสผ่านใหม่ (8 ตัวอักษรขึ้นไป)</label><input type="password" id="cp-new" autocomplete="new-password"></div>'+
+    '<button class="btn small" data-act="mypw">เปลี่ยนรหัสผ่าน</button></section>';
+  if(s.role!=='admin')return mine;
+  var me=s.session.uid;
+  var rows=(S.users||[]).map(function(u){var self=u.user_id===me,other=u.role==='admin'?'staff':'admin';
+    return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1.5px dashed var(--line)">'+
+      '<b style="flex:1;min-width:120px">'+esc(u.username)+(self?' (คุณ)':'')+'</b><span class="pill">'+roleLabel(u.role)+'</span>'+
+      '<input type="password" id="pw-'+u.user_id+'" placeholder="รหัสผ่านใหม่" autocomplete="new-password" style="width:150px">'+
+      '<button class="btn ghost small" data-act="userpw" data-id="'+u.user_id+'">ตั้งรหัสผ่านใหม่</button>'+
+      (self?'':'<button class="btn ghost small" data-act="userrole" data-id="'+u.user_id+'" data-v="'+other+'">เปลี่ยนเป็น'+(other==='admin'?'แอดมิน':'ผู้ช่วย')+'</button>'+
+        '<button class="btn ghost small" data-act="userdel" data-id="'+u.user_id+'">'+(S.delAsk===u.user_id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button>')+'</div>'}).join('');
+  return '<section class="card"><h2>ผู้ใช้ในระบบ</h2><p class="note" style="margin:0 0 6px">แอดมินเพิ่ม ลบ และตั้งรหัสผ่านให้ผู้ใช้ได้ที่นี่ ไม่ต้องเข้า Supabase ผู้ใช้แต่ละคนมีชื่อผู้ใช้ รหัสผ่าน และบทบาท</p>'+
+    (S.users?rows:'<p class="note">กำลังโหลด...</p>')+
+    '<div style="margin-top:12px;border-top:1.5px dashed var(--line);padding-top:12px"><b>เพิ่มผู้ใช้ใหม่</b>'+
+    '<div class="fld"><label for="nu-name">ชื่อผู้ใช้ (a-z ตัวเลข . _ - ยาว 3–30 ตัว)</label><input type="text" id="nu-name" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></div>'+
+    '<div class="fld"><label for="nu-pw">รหัสผ่าน (8 ตัวอักษรขึ้นไป)</label><input type="password" id="nu-pw" autocomplete="new-password"></div>'+
+    '<div class="fld"><label for="nu-role">บทบาท</label><select id="nu-role"><option value="admin">แอดมิน (เจ้าของร้าน) แก้เมนู ราคา และจัดการผู้ใช้ได้</option><option value="staff">ผู้ช่วย จดออร์เดอร์ได้อย่างเดียว</option></select></div>'+
+    '<button class="btn small" data-act="useradd">เพิ่มผู้ใช้</button></div></section>'+mine}
 function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
@@ -716,7 +750,7 @@ function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),id=el.getAttribute('data-id');
-  if(a==='nav'){S.screen=v;S.sheet=false;
+  if(a==='nav'){S.screen=v;S.sheet=false;if(v==='settings')loadUsers();
     if(v==='reports')fixRep();
     render();window.scrollTo(0,0);return}
   if(a==='dayprev'||a==='daynext'){var days=openDays(),w=S.workDate,t=null;
@@ -771,10 +805,22 @@ document.addEventListener('click',function(e){
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
     HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
   if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
-  if(a==='signin'){var em=(document.getElementById('sync-email').value||'').trim(),pw=document.getElementById('sync-pw').value||'';
-    if(!em||!pw){toast('ใส่อีเมลและรหัสผ่านก่อนนะ');return}
-    S.sync.emailDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
+  if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
+    if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
+    S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
     signIn(em,pw).then(function(){toast('เข้าสู่ระบบแล้ว กำลังซิงค์')},function(err){S.sync.loginErr=thaiAuthErr(err);S.sync.state='off'}).then(function(){render()});return}
+  if(a==='useradd'){var nn=(document.getElementById('nu-name').value||'').trim().toLowerCase(),np=document.getElementById('nu-pw').value||'',nr=document.getElementById('nu-role').value;
+    if(!/^[a-z0-9._-]{3,30}$/.test(nn)){toast('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3–30 ตัว');return}
+    if(np.length<8){toast('รหัสผ่านต้องยาว 8 ตัวอักษรขึ้นไป');return}
+    userAct({action:'create',username:nn,password:np,role:nr},'เพิ่มผู้ใช้ '+nn+' แล้ว');return}
+  if(a==='userpw'){var pe=document.getElementById('pw-'+id),pv=pe?pe.value:'';
+    if(pv.length<8){toast('รหัสผ่านใหม่ต้องยาว 8 ตัวอักษรขึ้นไป');return}
+    userAct({action:'update',user_id:id,password:pv},'ตั้งรหัสผ่านใหม่แล้ว');return}
+  if(a==='userrole'){userAct({action:'update',user_id:id,role:v},'เปลี่ยนบทบาทแล้ว');return}
+  if(a==='userdel'){if(S.delAsk===id){userAct({action:'delete',user_id:id},'ลบผู้ใช้แล้ว')}else{S.delAsk=id;render()}return}
+  if(a==='mypw'){var cc=document.getElementById('cp-cur').value||'',cn=document.getElementById('cp-new').value||'';
+    if(!cc||cn.length<8){toast('ใส่รหัสผ่านเดิม และรหัสผ่านใหม่ 8 ตัวอักษรขึ้นไป');return}
+    userAct({action:'change_password',current:cc,password:cn},'เปลี่ยนรหัสผ่านแล้ว');return}
   if(a==='signout'){S.sync.session=null;S.sync.role=null;S.sync.state='off';saveOutbox();render();toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่');return}
   if(a==='syncnow'){toast('กำลังซิงค์...');syncNow(true);return}
   if(a==='dlbackup'){S.lastBackup=todayStr();persist();var ok=download('hampresso-backup-'+todayStr()+'.json',JSON.stringify(snapshot()),'application/json');toast(ok?'ดาวน์โหลดไฟล์สำรองแล้ว':'ดาวน์โหลดไม่ได้ ลองเปิดแอปใน Safari หรือ Chrome');render();return}
