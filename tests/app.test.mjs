@@ -30,6 +30,19 @@ test('settings has the five menu tabs including Bakery', async () => {
   assert.deepEqual(names, ['Coffee', 'Tea', 'Non-Coffee', 'Bakery', 'Add-on']);
 });
 
+test('settings has no "wipe everything" button (real data now); sample-data card only shows while sample data exists', async () => {
+  const app = await boot(); apps.push(app);
+  await app.tab('settings');
+  assert.equal(app.$('[data-act=wipe]'), null);
+  assert.doesNotMatch(app.$('#view').textContent, /ล้างข้อมูลทั้งหมด/);
+  assert.equal(app.$('[data-act=cleardemo]'), null, 'no sample data -> no sample-data card');
+  await app.tab('reports'); await app.click('[data-act=loaddemo]');
+  await app.tab('settings');
+  assert.ok(app.$('[data-act=cleardemo]'), 'sample data present -> it can be removed');
+  await app.click('[data-act=cleardemo]');
+  assert.equal(app.$('[data-act=cleardemo]'), null);
+});
+
 test('editing a signed-in order sends an update for the same id (no duplicate on the server)', async () => {
   const srv = fakeSupabase();
   const app = await boot({ config: { supabaseUrl: SUPABASE_URL, supabaseKey: 'sb_publishable_test' }, fetchImpl: srv.fetchImpl });

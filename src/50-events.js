@@ -114,9 +114,6 @@ document.addEventListener('click',function(e){
   if(a==='doimport'){var pi=S.pendingImport;if(!pi)return;var pm=S.menu.map(function(m){return m.id}),ph=Object.keys(HOL);applyState(pi.d);markAllLocal();markAllCfg(pm,ph);DB.replaceAll(S.orders,kvSnapshot());S.pendingImport=null;F=null;S.workDate=pickDefaultDay();S.rep.key='';fixRep();render();toast('นำเข้าข้อมูลแล้ว '+S.orders.length+' รายการ');return}
   if(a==='loaddemo'){if(loadDemo()){render();toast('โหลดข้อมูลตัวอย่างแล้ว')}return}
   if(a==='cleardemo'){clearDemo();render();toast('ลบข้อมูลตัวอย่างแล้ว');return}
-  if(a==='wipe'){
-    if(S.wipeAsk){S.wipeAsk=false;applyState({});S.outbox=newOutbox();S.sync.since=null;DB.replaceAll([],kvSnapshot());scheduleSync(800);F=null;S.lastDel=null;S.workDate=pickDefaultDay();S.rep={mode:'month',key:'',detail:false};render();toast('ล้างข้อมูลแล้ว')}
-    else{S.wipeAsk=true;render()}return}
 });
 document.addEventListener('input',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');if(!k)return;
