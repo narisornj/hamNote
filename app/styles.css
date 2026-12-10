@@ -282,3 +282,17 @@ svg.mascot.lg:has(> use[href="#bun"]){height:72px;width:98px}
 .syncbadge.ok{border-color:var(--mint)}
 .syncbadge.wait{border-color:var(--butter);border-style:dashed}
 .syncbadge.err{border-color:var(--bad)}
+
+/* account / sync cards: stacked, full-width fields */
+.card .fld{margin-top:12px}
+.card .fld .txt{display:block;width:100%}
+select.txt{font:inherit;color:inherit}
+.card .note{overflow-wrap:anywhere}
+.card>.btn,.card .fld+.btn,.card p+.btn{margin-top:12px}
+
+/* menu editing */
+.mrow input.txt.nm{min-height:40px;padding:6px 10px;font-weight:500}
+.mrow .flags{flex-wrap:wrap;align-items:center}
+.mrow select.cat{width:auto;min-height:34px;padding:2px 8px;font-size:12.5px}
+.mrow .flags .btn{min-height:34px;padding:2px 12px}
+.addmenu{margin-top:14px;border-top:1.5px dashed var(--line);padding-top:12px}

@@ -279,6 +279,8 @@ function pushAll(){
     else p=p.then(function(){
       return rest('POST','menu_items?on_conflict=id',S.menu.map(function(m,i){return {id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
     }).then(function(){
+      return S.menu.length?rest('PATCH','menu_items?deleted_at=is.null&id=not.in.('+S.menu.map(function(m){return m.id}).join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal'):null
+    }).then(function(){
       return rest('POST','addons?on_conflict=id',S.addons.map(function(a,i){return {id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(i+1)*10,deleted_at:null}}),'resolution=merge-duplicates,return=minimal')
     }).then(function(){var hd=Object.keys(HOL);
       var up=hd.length?rest('POST','holidays?on_conflict=holiday_date',hd.map(function(k){return {holiday_date:k,name:HOL[k]}}),'resolution=merge-duplicates,return=minimal'):Promise.resolve();
@@ -350,8 +352,8 @@ function renderSyncBadge(){var b=document.getElementById('syncbadge');if(!b)retu
 function syncCard(){
   if(!SYNC_ON)return '';var s=S.sync;
   if(!s.session)return '<section class="card"><h2>ซิงค์ข้อมูลหลายเครื่อง</h2><p class="note" style="margin:0 0 10px">ไม่บังคับ แอปจดและทำรายงานได้ตามปกติโดยไม่ต้องเข้าสู่ระบบ เข้าสู่ระบบเมื่ออยากให้ทุกเครื่องเห็นข้อมูลเดียวกันและมีข้อมูลสำรองบนคลาวด์ ใช้ชื่อผู้ใช้และรหัสผ่านที่แอดมิน (เจ้าของร้าน) สร้างให้</p>'+
-    '<div class="fld"><label for="sync-user">ชื่อผู้ใช้</label><input type="text" id="sync-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(s.userDraft||'')+'"></div>'+
-    '<div class="fld"><label for="sync-pw">รหัสผ่าน</label><input type="password" id="sync-pw" autocomplete="current-password"></div>'+
+    '<div class="fld"><label for="sync-user">ชื่อผู้ใช้</label><input class="txt" type="text" id="sync-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(s.userDraft||'')+'"></div>'+
+    '<div class="fld"><label for="sync-pw">รหัสผ่าน</label><input class="txt" type="password" id="sync-pw" autocomplete="current-password"></div>'+
     (s.loginErr?'<p class="note" style="color:var(--bad);margin:6px 0">'+esc(s.loginErr)+'</p>':'')+
     '<button class="btn small" data-act="signin"'+(s.state==='busy'?' disabled':'')+'>'+(s.state==='busy'?'กำลังเข้าสู่ระบบ...':'เข้าสู่ระบบ')+'</button></section>';
   var n=pendingCount();
@@ -361,24 +363,24 @@ function syncCard(){
     '<div class="chips"><button class="btn small" data-act="syncnow">ซิงค์ตอนนี้</button><button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
 function usersCard(){
   if(!signedIn())return '';var s=S.sync;
-  var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input type="password" id="cp-cur" autocomplete="current-password"></div>'+
-    '<div class="fld"><label for="cp-new">รหัสผ่านใหม่ (8 ตัวอักษรขึ้นไป)</label><input type="password" id="cp-new" autocomplete="new-password"></div>'+
+  var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input class="txt" type="password" id="cp-cur" autocomplete="current-password"></div>'+
+    '<div class="fld"><label for="cp-new">รหัสผ่านใหม่ (8 ตัวอักษรขึ้นไป)</label><input class="txt" type="password" id="cp-new" autocomplete="new-password"></div>'+
     '<button class="btn small" data-act="mypw">เปลี่ยนรหัสผ่าน</button></section>';
   if(s.role!=='admin')return mine;
   var me=s.session.uid;
   var rows=(S.users||[]).map(function(u){var self=u.user_id===me,other=u.role==='admin'?'staff':'admin';
     return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1.5px dashed var(--line)">'+
       '<b style="flex:1;min-width:120px">'+esc(u.username)+(self?' (คุณ)':'')+'</b><span class="pill">'+roleLabel(u.role)+'</span>'+
-      '<input type="password" id="pw-'+u.user_id+'" placeholder="รหัสผ่านใหม่" autocomplete="new-password" style="width:150px">'+
+      '<input class="txt" type="password" id="pw-'+u.user_id+'" placeholder="รหัสผ่านใหม่" autocomplete="new-password" style="width:170px;min-height:40px;padding:6px 10px">'+
       '<button class="btn ghost small" data-act="userpw" data-id="'+u.user_id+'">ตั้งรหัสผ่านใหม่</button>'+
       (self?'':'<button class="btn ghost small" data-act="userrole" data-id="'+u.user_id+'" data-v="'+other+'">เปลี่ยนเป็น'+(other==='admin'?'แอดมิน':'ผู้ช่วย')+'</button>'+
         '<button class="btn ghost small" data-act="userdel" data-id="'+u.user_id+'">'+(S.delAsk===u.user_id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button>')+'</div>'}).join('');
   return '<section class="card"><h2>ผู้ใช้ในระบบ</h2><p class="note" style="margin:0 0 6px">แอดมินเพิ่ม ลบ และตั้งรหัสผ่านให้ผู้ใช้ได้ที่นี่ ไม่ต้องเข้า Supabase ผู้ใช้แต่ละคนมีชื่อผู้ใช้ รหัสผ่าน และบทบาท</p>'+
     (S.users?rows:'<p class="note">กำลังโหลด...</p>')+
     '<div style="margin-top:12px;border-top:1.5px dashed var(--line);padding-top:12px"><b>เพิ่มผู้ใช้ใหม่</b>'+
-    '<div class="fld"><label for="nu-name">ชื่อผู้ใช้ (a-z ตัวเลข . _ - ยาว 3–30 ตัว)</label><input type="text" id="nu-name" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></div>'+
-    '<div class="fld"><label for="nu-pw">รหัสผ่าน (8 ตัวอักษรขึ้นไป)</label><input type="password" id="nu-pw" autocomplete="new-password"></div>'+
-    '<div class="fld"><label for="nu-role">บทบาท</label><select id="nu-role"><option value="admin">แอดมิน (เจ้าของร้าน) แก้เมนู ราคา และจัดการผู้ใช้ได้</option><option value="staff">ผู้ช่วย จดออร์เดอร์ได้อย่างเดียว</option></select></div>'+
+    '<div class="fld"><label for="nu-name">ชื่อผู้ใช้ (a-z ตัวเลข . _ - ยาว 3–30 ตัว)</label><input class="txt" type="text" id="nu-name" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></div>'+
+    '<div class="fld"><label for="nu-pw">รหัสผ่าน (8 ตัวอักษรขึ้นไป)</label><input class="txt" type="password" id="nu-pw" autocomplete="new-password"></div>'+
+    '<div class="fld"><label for="nu-role">บทบาท</label><select class="txt" id="nu-role"><option value="admin">แอดมิน (เจ้าของร้าน) แก้เมนู ราคา และจัดการผู้ใช้ได้</option><option value="staff">ผู้ช่วย จดออร์เดอร์ได้อย่างเดียว</option></select></div>'+
     '<button class="btn small" data-act="useradd">เพิ่มผู้ใช้</button></div></section>'+mine}
 function init(){
   DB.open().then(function(){return DB.loadAll()}).then(function(d){
@@ -697,12 +699,17 @@ function viewReports(){
 function viewSettings(){
   var secs=['coffee','tea','non'].map(function(c){
     var rows=S.menu.filter(function(m){return m.cat===c}).map(function(m){
-      return '<div class="mrow"><span class="nm">'+esc(m.name)+'</span>'+
+      return '<div class="mrow"><input class="txt nm" data-in="mname" data-id="'+m.id+'" value="'+esc(m.name)+'" maxlength="60" aria-label="ชื่อเมนู">'+
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ร้อน" aria-label="ราคาร้อน '+esc(m.name)+'">'+
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">'+
        '<input type="number" inputmode="numeric" min="0" data-in="mcost" data-id="'+m.id+'" value="'+(m.cost==null?'':m.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(m.name)+'">'+
-       '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label></span></div>'}).join('');
-    return '<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+'</section>';
+       '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label>'+
+       '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+['coffee','tea','non'].map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
+       '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>'}).join('');
+    return '<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+
+     '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
+     '<div class="row2"><div class="fld"><label for="nh-'+c+'">ราคาร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างถ้าไม่มี"></div><div class="fld"><label for="ni-'+c+'">ราคาเย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างถ้าไม่มี"></div></div>'+
+     '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></section>';
   }).join('');
   var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><span class="nm">'+esc(a.name)+(a.special?' <span class="pill hol">Special</span>':'')+'</span><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'"></div>'}).join('')+'</section>';
   var hdays=Object.keys(HOL).sort().filter(function(d){return d>='2026-10-01'});
@@ -805,6 +812,17 @@ document.addEventListener('click',function(e){
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}
     HOL[hd]=hn;cfgChanged();render();toast('เพิ่มวันหยุดแล้ว');return}
   if(a==='delhol'){delete HOL[v];cfgChanged();render();return}
+  if(a==='addmenu'){var an=(document.getElementById('nm-'+v).value||'').trim(),ah=document.getElementById('nh-'+v).value,ai=document.getElementById('ni-'+v).value;
+    if(!an){toast('ใส่ชื่อเมนูก่อนนะ');return}
+    if(ah===''&&ai===''){toast('ใส่ราคาอย่างน้อยหนึ่งแบบ (ร้อนหรือเย็น)');return}
+    if(S.menu.some(function(m){return m.cat===v&&m.name.toLowerCase()===an.toLowerCase()})){toast('มีเมนูชื่อนี้ในหมวดนี้แล้ว');return}
+    var nm={id:uuid(),cat:v,name:an,hot:ah===''?null:Math.max(0,Number(ah)),ice:ai===''?null:Math.max(0,Number(ai)),rec:false,active:true,cost:null},at=-1;
+    S.menu.forEach(function(m,i){if(m.cat===v)at=i});if(at<0)S.menu.push(nm);else S.menu.splice(at+1,0,nm);
+    refreshMaps();cfgChanged();render();toast('เพิ่มเมนูแล้ว');return}
+  if(a==='delmenu'){var dm0=MAP[id];if(!dm0)return;
+    if(S.orders.some(function(o){return o.item===id})){S.delAsk=null;toast('ลบไม่ได้ เมนูนี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
+    if(S.delAsk!==id){S.delAsk=id;render();return}
+    S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged();render();toast('ลบเมนูแล้ว');return}
   if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
     if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
     S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
@@ -841,6 +859,7 @@ document.addEventListener('input',function(e){
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
   else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
+  else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged()}}
   else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged()}
   else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged()}
   else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged()}
@@ -853,6 +872,8 @@ document.addEventListener('change',function(e){
   if(!k)return;
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
+  else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
+  else if(k==='mcat'){MAP[el.getAttribute('data-id')].cat=el.value;cfgChanged();render()}
   else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged()}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=false;render()}
