@@ -699,7 +699,7 @@ function viewReports(){
    '</div>';
 }
 function viewSettings(){
-  var secs=['coffee','tea','non'].map(function(c){
+  var secsBy={};['coffee','tea','non'].forEach(function(c){
     var rows=S.menu.filter(function(m){return m.cat===c}).map(function(m){
       return '<div class="mrow"><input class="txt nm" data-in="mname" data-id="'+m.id+'" value="'+esc(m.name)+'" maxlength="60" aria-label="ชื่อเมนู">'+
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="hot" value="'+(m.hot==null?'':m.hot)+'" placeholder="ร้อน" aria-label="ราคาร้อน '+esc(m.name)+'">'+
@@ -708,12 +708,15 @@ function viewSettings(){
        '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label>'+
        '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+['coffee','tea','non'].map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
        '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>'}).join('');
-    return '<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+
+    secsBy[c]='<section class="card"><h2><span class="pill '+c+'">'+CATS[c]+'</span></h2>'+rows+
      '<div class="addmenu"><b>เพิ่มเมนูใน '+CATS[c]+'</b><div class="frow f4m"><div class="fld"><label for="nm-'+c+'">ชื่อเมนู</label><input class="txt" id="nm-'+c+'" maxlength="60" placeholder="เช่น Matcha Latte"></div>'+
      '<div class="fld"><label for="nh-'+c+'">ร้อน (฿)</label><input class="txt" id="nh-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div><div class="fld"><label for="ni-'+c+'">เย็น (฿)</label><input class="txt" id="ni-'+c+'" type="number" inputmode="numeric" min="0" placeholder="ไม่มี"></div>'+
      '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></div></section>';
-  }).join('');
+  });
   var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><span class="nm">'+esc(a.name)+(a.special?' <span class="pill hol">Special</span>':'')+'</span><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'"></div>'}).join('')+'</section>';
+  var mt=S.mtab||'coffee';
+  var mtabs='<div class="cats" role="tablist" aria-label="หมวดเมนู">'+[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['addon','Add-on']].map(function(c){var n=c[0]==='addon'?S.addons.length:S.menu.filter(function(m){return m.cat===c[0]}).length;
+    return '<button class="cat '+c[0]+'" role="tab" data-act="mtab" data-v="'+c[0]+'" aria-pressed="'+(mt===c[0])+'" aria-selected="'+(mt===c[0])+'">'+c[1]+' <span class="cnt">'+n+'</span></button>'}).join('')+'</div>';
   var hdays=Object.keys(HOL).sort().filter(function(d){return d>='2026-10-01'});
   var hol='<section class="card"><h2><span class="pill hol">วันหยุดนักขัตฤกษ์ที่ร้านเปิด</span></h2>'+hdays.map(function(d){return '<div class="hrow"><span class="d">'+fmtDate(d)+'</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">'+esc(HOL[d])+'</span><button class="rbtn" data-act="delhol" data-v="'+d+'" aria-label="ลบวันหยุด">'+ic('x')+'</button></div>'}).join('')+
    '<div class="row2" style="margin-top:10px"><div class="fld"><label for="hdate">วันที่</label><input class="txt" id="hdate" type="date"></div><div class="fld"><label for="hname">ชื่อวันหยุด</label><input class="txt" id="hname" placeholder="เช่น วันวิสาขบูชา"></div></div>'+
@@ -726,7 +729,7 @@ function viewSettings(){
   var dm=hasDemo()?'<button class="btn ghost small" data-act="cleardemo">ลบข้อมูลตัวอย่าง</button>':(S.orders.length?'<p class="note" style="margin:0">โหลดข้อมูลตัวอย่างได้เมื่อยังไม่มีรายการจริง</p>':'<button class="btn ghost small" data-act="loaddemo">โหลดข้อมูลตัวอย่าง</button>');
   var reset='<section class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><svg class="mascot" aria-hidden="true"><use href="#bun"/></svg><div style="flex:1;min-width:200px"><b>ข้อมูลตัวอย่าง</b><p class="note" style="margin:2px 0 8px">ไว้ลองดูรายงาน ลบทิ้งได้โดยไม่กระทบรายการจริง</p>'+dm+'</div></div>'+
    '<div style="margin-top:16px;border-top:1.5px dashed var(--line);padding-top:12px"><b>ล้างข้อมูลทั้งหมด</b><p class="note" style="margin:2px 0 8px">ลบรายการขาย เมนูที่แก้ ต้นทุน และวันหยุดที่เพิ่มเองในเครื่องนี้ กลับไปเริ่มใหม่ (ข้อมูลบนคลาวด์ไม่ถูกลบ ถ้าเปิดซิงค์อยู่ ข้อมูลจะถูกดึงกลับมา) ควรดาวน์โหลดไฟล์สำรองก่อน</p><button class="btn ghost small" data-act="wipe">'+(S.wipeAsk?'กดอีกครั้งเพื่อล้างทั้งหมด':'ล้างข้อมูลทั้งหมด')+'</button></div></section>';
-  return backupBanner()+syncCard()+'<div class="card"><div style="display:flex;gap:10px;align-items:center"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><p style="margin:0">เมนูและตั้งค่า: ปิด "ขายอยู่" เมื่อของหมด เมนูจะหายจากหน้าจดแต่ยังอยู่ในรายงาน ราคาที่แก้ไม่กระทบยอดเก่า ต้นทุนที่กรอกใช้คำนวณกำไรของรายการที่จดหลังจากนี้</p></div></div><div class="grid2">'+secs+ad+hol+bk+'</div>'+reset;
+  return backupBanner()+syncCard()+'<div class="card"><div style="display:flex;gap:10px;align-items:center"><svg class="mascot sm" aria-hidden="true"><use href="#ham"/></svg><p style="margin:0">เมนูและตั้งค่า: ปิด "ขายอยู่" เมื่อของหมด เมนูจะหายจากหน้าจดแต่ยังอยู่ในรายงาน ราคาที่แก้ไม่กระทบยอดเก่า ต้นทุนที่กรอกใช้คำนวณกำไรของรายการที่จดหลังจากนี้</p></div></div>'+mtabs+(mt==='addon'?ad:secsBy[mt])+'<div class="grid2">'+hol+bk+'</div>'+reset;
 }
 
 function render(){
@@ -770,6 +773,7 @@ document.addEventListener('click',function(e){
     if(!dm.tags.length)delete S.days[S.workDate];persist();markDay(S.workDate);render();return}
   if(a==='backfill'){S.backfill=!S.backfill;render();return}
   if(a==='cat'){S.cat=v;render();return}
+  if(a==='mtab'){S.mtab=v;S.delAsk=null;render();return}
   if(a==='pick'){F=newForm(id);S.sheet=true;render();return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
