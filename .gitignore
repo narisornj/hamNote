@@ -4,3 +4,4 @@
 import.sql
 backups/
 .DS_Store
+node_modules/
