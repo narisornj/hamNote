@@ -586,7 +586,7 @@ function viewRecord(){
   var tabs=[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['rec','แนะนำ']].map(function(c){return '<button class="cat '+c[0]+'" data-act="cat" data-v="'+c[0]+'" aria-pressed="'+(S.cat===c[0])+'">'+c[1]+'</button>'}).join('');
   var all=dayOrders(S.workDate),recent=all.slice(-5).reverse();
   var rhtml=recent.length?'<ul>'+recent.map(function(o){var lt=lineText(o);var n=all.indexOf(o)+1;
-    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
+    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(lt.sub?'<span class="sub">'+esc(lt.sub)+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
     '<div class="empty"><svg class="mascot" aria-hidden="true"><use href="#bun"/></svg><p>ยังไม่มีรายการของวันนี้</p></div>';
   return dayBar()+'<div class="rec-grid"><div>'+favBar()+'<div class="cats" role="group" aria-label="หมวดเมนู">'+tabs+'</div><div class="tiles">'+menu.map(tileHTML).join('')+'</div>'+
    '<section class="card recent"><h2>จดล่าสุด</h2>'+rhtml+'</section></div>'+
