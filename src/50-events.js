@@ -58,6 +58,18 @@ document.addEventListener('click',function(e){
     try{navigator.clipboard.writeText(txt).then(function(){toast('คัดลอกสรุปแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
     return}
   if(a==='repmode'){S.rep.mode=v;S.rep.key='';fixRep();render();return}
+  if(a==='mergemode'){S.mergeMode=!S.mergeMode;S.mergeSel={};S.mergeDate=S.workDate;render();return}
+  if(a==='mergetoggle'){var mo=S.orders.filter(function(o){return o.id===id})[0];
+    if(mo){if(S.mergeSel[mo.bill])delete S.mergeSel[mo.bill];else S.mergeSel[mo.bill]=true;render()}return}
+  if(a==='mergecust'){dayOrders(S.workDate).forEach(function(o){if(o.cust===v)S.mergeSel[o.bill]=true});render();return}
+  if(a==='domerge'){
+    var mls=dayOrders(S.workDate).filter(function(o){return S.mergeSel[o.bill]}),mb={};mls.forEach(function(o){mb[o.bill]=1});
+    if(Object.keys(mb).length<2){toast('เลือกอย่างน้อย 2 บิล');return}
+    var target=mls[0].bill,prevB=[];   // the earliest chosen bill keeps its number
+    mls.forEach(function(o){if(o.bill!==target){prevB.push({id:o.id,bill:o.bill});o.bill=target;DB.putOrder(o);markOrder(o.id,'put')}});
+    S.lastMerge=prevB;S.mergeMode=false;S.mergeSel={};render();toast('รวม '+Object.keys(mb).length+' บิลเป็นบิลเดียวแล้ว','เลิกทำ','undomerge');return}
+  if(a==='undomerge'){
+    if(S.lastMerge){S.lastMerge.forEach(function(p){var o=S.orders.filter(function(x){return x.id===p.id})[0];if(o){o.bill=p.bill;DB.putOrder(o);markOrder(o.id,'put')}});S.lastMerge=null;render();toast('คืนบิลเดิมแล้ว')}return}
   if(a==='repcopy'){var CA=agg(repList()),CP=repPrevList(),ctx=repSummaryText(CA,CP?agg(CP):null);
     try{navigator.clipboard.writeText(ctx).then(function(){toast('คัดลอกสรุปรายงานแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
     return}

@@ -17,6 +17,7 @@ var S={orders:[],menu:[],addons:[],days:{},lastBackup:null,lastPay:'cash',
   workDate:todayStr(),screen:'record',cat:'coffee',sheet:false,backfill:false,lastDel:null,pendingImport:null,wipeAsk:false,saveErr:false,
   rep:{mode:'month',key:'',detail:false}};
 var F=null, MAP={}, AMAP={};
+S.mergeMode=false;S.mergeSel={};S.mergeDate='';S.lastMerge=null;   // "รวมบิล" on the day's page: mergeSel = chosen bill ids
 
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function buildDemo(){

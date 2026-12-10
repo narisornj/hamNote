@@ -347,3 +347,13 @@ select.txt{font:inherit;color:inherit}
 #updatebar .tbtn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line-strong)}
 #updatebar .tbtn:disabled{opacity:.6}
 @media(min-width:760px){#updatebar{bottom:28px}}
+
+/* merge bills on the day's page */
+.paper .phb{display:flex;gap:8px;flex-wrap:wrap}
+.paper li.mrg{cursor:pointer}
+.paper li.mrg:has(.mck:checked){background:var(--butter-soft)}
+.paper .mck{width:24px;height:24px;flex:none;accent-color:var(--pink);margin-right:4px}
+.mergebar{margin:0 12px 10px;padding:10px 12px;border:2px dashed var(--butter);background:var(--butter-soft);border-radius:16px;display:flex;flex-direction:column;gap:8px}
+.mergebar p{margin:0;font-size:13.5px}
+.mergebar .mrow2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mergebar .mrow2 span{flex:1;min-width:140px;font-weight:600}

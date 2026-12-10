@@ -91,11 +91,19 @@ function viewToday(){
    '<div class="kpi k2"><span class="l">จำนวนแก้ว</span><b class="num">'+A.cups+'</b><span class="s">'+Object.keys(A.bills).length+' บิล'+(A.pieces?' · ขนม '+A.pieces+' ชิ้น':'')+'</span></div>'+
    '<div class="kpi k3"><span class="l">เงินโอน</span><b class="num">'+baht(A.pay.transfer)+'</b><span class="s">เงินสด '+baht(A.pay.cash)+'</span></div>'+
    '<div class="kpi k4"><span class="l">ขายดีวันนี้</span><b style="font-size:17px">'+(top?esc(MAP[top].name):'-')+'</b><span class="s">'+(top?A.item[top]+' แก้ว':'')+'</span></div></div>';
+  var mm=S.mergeMode;
   var rows=L.map(function(o,i){var lt=lineText(o);var multi=billLines(o).length>1;
     var sub=[multi?'บิล '+billNo(o):'',lt.sub,o.pay==='transfer'?'โอน':'',o.disc?'ลด '+o.disc:'',o.note,o.time].filter(Boolean).join(' · ');
-    return '<li><span class="n num">'+(i+1)+'.</span><span class="tx">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</span><span class="pc">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('');
+    return '<li><span class="n num">'+(i+1)+'.</span><span class="tx">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</span><span class="pc">'+baht(o.price)+'</span>'+(mm?'<input type="checkbox" class="mck" data-act="mergetoggle" data-id="'+o.id+'"'+(S.mergeSel[o.bill]?' checked':'')+' aria-label="เลือกรายการนี้">':rowBtns(o))+'</li>'}).join('');
+  rows=mm?rows.replace(/<li>/g,'<li class="mrg">'):rows;
   var body=L.length?'<ol>'+rows+'</ol>':'<div class="empty"><svg class="mascot lg" aria-hidden="true"><use href="#bun"/></svg><p>หน้านี้ยังว่างอยู่<br>ไปที่ "จดออร์เดอร์" เพื่อเริ่มจดนะ</p></div>';
-  return dayBar()+backupBanner()+tiles+'<section class="paper"><div class="ph"><h2>สมุดวันที่ '+fmtShort(S.workDate)+'</h2><button class="btn ghost small" data-act="copy">'+ic('copy')+' คัดลอกเป็นข้อความ</button></div>'+body+'</section>';
+  var nb=Object.keys(S.mergeSel).filter(function(b){return S.mergeSel[b]}).length,nl=L.filter(function(o){return S.mergeSel[o.bill]}).length;
+  var custs={};dayBills(S.workDate).forEach(function(b){var seen={};L.filter(function(o){return o.bill===b&&o.cust}).forEach(function(o){if(!seen[o.cust]){seen[o.cust]=1;custs[o.cust]=(custs[o.cust]||0)+1}})});
+  var chips=Object.keys(custs).filter(function(c){return custs[c]>1}).map(function(c){return '<button class="chip" data-act="mergecust" data-v="'+esc(c)+'">เลือกทั้งหมดของ '+esc(c)+' ('+custs[c]+' บิล)</button>'}).join('');
+  var mbar=mm?'<div class="mergebar"><p>แตะรายการที่ลูกค้าสั่งพร้อมกัน (เลือกได้กี่บิลก็ได้) แล้วกด "รวมเป็นบิลเดียว"</p>'+(chips?'<div class="chips">'+chips+'</div>':'')+
+    '<div class="mrow2"><span>เลือก '+nb+' บิล · '+nl+' รายการ</span><button class="btn small" data-act="domerge"'+(nb<2?' disabled':'')+'>รวมเป็นบิลเดียว</button><button class="btn ghost small" data-act="mergemode">ยกเลิก</button></div></div>':'';
+  var mbtn=!mm&&dayBills(S.workDate).length>1?'<button class="btn ghost small" data-act="mergemode">รวมบิล</button>':'';
+  return dayBar()+backupBanner()+tiles+'<section class="paper"><div class="ph"><h2>สมุดวันที่ '+fmtShort(S.workDate)+'</h2><span class="phb">'+mbtn+'<button class="btn ghost small" data-act="copy">'+ic('copy')+' คัดลอกเป็นข้อความ</button></span></div>'+mbar+body+'</section>';
 }
 function delta(cur,prev){
   if(!prev)return '';
@@ -239,6 +247,7 @@ function viewSettings(){
 }
 
 function render(){
+  if(S.mergeMode&&(S.screen!=='today'||S.mergeDate!==S.workDate)){S.mergeMode=false;S.mergeSel={}}
   renderNav();renderBubble();
   var b=document.getElementById('demobadge');if(b)b.hidden=!hasDemo();
   renderSyncBadge();renderThemeBtn();
