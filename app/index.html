@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hampresso">
+<script>try{var t=localStorage.getItem("hampresso-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -35,6 +36,7 @@
     <span class="bubble" id="bubble"></span>
     <span class="demo" id="demobadge" hidden>กำลังแสดงข้อมูลตัวอย่าง</span>
     <button class="syncbadge" id="syncbadge" data-act="nav" data-v="settings" hidden></button>
+    <button class="themebtn" id="themebtn" data-act="theme" type="button"></button>
   </header>
 
   <nav class="tabs" id="tabs" aria-label="เมนูหลัก"></nav>

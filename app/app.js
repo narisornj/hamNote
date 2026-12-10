@@ -39,7 +39,9 @@ var I={
  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
  left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>', trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
  copy:'<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 012-2h9"/>',
- repeat:'<path d="M17 2l3 3-3 3M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 01-4 4H4"/>'
+ repeat:'<path d="M17 2l3 3-3 3M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 01-4 4H4"/>',
+ moon:'<path d="M20 14.500A8 8 0 019.500 4a8 8 0 1010.500 10.500z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>'
 };
 function ic(n){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+I[n]+'</svg>'}
 var THUMB='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h4v11H2zM8 10l4-8c1.7 0 2.8 1.2 2.4 3L14 9h6a2 2 0 012 2.4l-1.6 8A2 2 0 0118.4 21H8z"/></svg>';
@@ -354,6 +356,14 @@ function syncLabel(){var s=S.sync,n=pendingCount();
   if(s.state==='offline')return 'ออฟไลน์'+(n?' · รอส่ง '+n:'');
   if(s.state==='err')return 'ซิงค์ไม่สำเร็จ';
   return n?'รอส่ง '+n+' รายการ':'ซิงค์แล้ว'}
+function curTheme(){var t=document.documentElement.getAttribute('data-theme');if(t==='light'||t==='dark')return t;
+  return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+function renderThemeBtn(){var t=curTheme(),b=document.getElementById('themebtn');
+  if(b){b.innerHTML=ic(t==='dark'?'sun':'moon');var l=t==='dark'?'เปลี่ยนเป็นโหมดสว่าง':'เปลี่ยนเป็นโหมดมืด';b.setAttribute('aria-label',l);b.title=l}
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='dark'?'#2A1A17':'#E65747')}
+function toggleTheme(){var n=curTheme()==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',n);
+  try{localStorage.setItem('hampresso-theme',n)}catch(e){}renderThemeBtn()}
+if(window.matchMedia)try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){renderThemeBtn()})}catch(e){}
 function renderSyncBadge(){var b=document.getElementById('syncbadge');if(!b)return;
   b.hidden=!signedIn();if(b.hidden)return;
   b.textContent='☁ '+syncLabel();b.className='syncbadge '+(S.sync.state==='err'?'err':S.sync.state==='offline'||pendingCount()?'wait':'ok')}
@@ -745,7 +755,7 @@ function viewSettings(){
 function render(){
   renderNav();renderBubble();
   var b=document.getElementById('demobadge');if(b)b.hidden=!hasDemo();
-  renderSyncBadge();
+  renderSyncBadge();renderThemeBtn();
   var v=document.getElementById('view');
   var warn=(!DB.ok||S.saveErr)?'<div class="banner"><p>เบราว์เซอร์นี้บันทึกข้อมูลถาวรไม่ได้ (อาจเปิดแบบส่วนตัว) ข้อมูลจะหายเมื่อปิดหน้านี้ ควรดาวน์โหลดไฟล์สำรองบ่อย ๆ</p></div>':'';
   v.innerHTML=warn+(S.screen==='record'?viewRecord():S.screen==='today'?viewToday():S.screen==='reports'?viewReports():viewSettings());
@@ -772,6 +782,7 @@ function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),id=el.getAttribute('data-id');
+  if(a==='theme'){toggleTheme();return}
   if(a==='nav'){S.screen=v;S.sheet=false;if(v==='settings')loadUsers();
     if(v==='reports')fixRep();
     render();window.scrollTo(0,0);return}
