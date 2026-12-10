@@ -1,6 +1,6 @@
 /* ---------- aggregation ---------- */
 function agg(list){
-  var A={rev:0,cost:0,revC:0,costLines:0,pieces:0,itemRevC:{},itemCupsC:{},cups:0,lines:list.length,item:{},profit:{},cat:{},temp:{hot:0,ice:0},sweet:{},addon:{},addonRev:0,cust:{},hour:{},day:{},month:{},kind:{},
+  var A={rev:0,cost:0,revC:0,costLines:0,pieces:0,itemRevC:{},itemCupsC:{},cups:0,lines:list.length,item:{},profit:{},cat:{},temp:{hot:0,ice:0},sweet:{},addon:{},addonRev:0,cust:{},hour:{},day:{},month:{},dayP:{},monthP:{},kind:{},
     pay:{cash:0,transfer:0},disc:0,discN:0,bills:{}};
   list.forEach(function(o){
     var m=MAP[o.item];var cat=m?m.cat:'coffee';
@@ -13,6 +13,7 @@ function agg(list){
     if(o.time){var h=+o.time.slice(0,2);A.hour[h]=(A.hour[h]||0)+o.qty}
     A.day[o.date]=(A.day[o.date]||0)+o.price;
     var mk=o.date.slice(0,7);A.month[mk]=(A.month[mk]||0)+o.price;
+    if(o.cost!=null){A.dayP[o.date]=(A.dayP[o.date]||0)+o.price-o.cost;A.monthP[mk]=(A.monthP[mk]||0)+o.price-o.cost}
     A.pay[o.pay||'cash']+=o.price;
     if(o.disc){A.disc+=o.disc;A.discN++}
     var bk=o.date+'|'+o.bill;var b=A.bills[bk]||(A.bills[bk]={cups:0,rev:0,items:{}});b.cups+=o.qty;b.rev+=o.price;b.items[o.item]=1;
@@ -20,13 +21,19 @@ function agg(list){
   Object.keys(A.day).forEach(function(d){var k=dayKind(d).k;var e=A.kind[k]||(A.kind[k]={rev:0,n:0});e.rev+=A.day[d];e.n++});
   return A;
 }
+// weeks run Monday-Sunday; a week is identified by its Monday (yyyy-mm-dd)
+function weekKey(d){var x=pd(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return ds(x)}
+function weekLabel(k){var e=pd(k);e.setDate(e.getDate()+6);return fmtShort(k)+' – '+fmtShort(ds(e))+' '+(e.getFullYear()+543)}
 function repList(){var r=S.rep;
   if(r.mode==='day')return S.orders.filter(function(o){return o.date===r.key});
+  if(r.mode==='week')return S.orders.filter(function(o){return weekKey(o.date)===r.key});
   if(r.mode==='month')return S.orders.filter(function(o){return o.date.slice(0,7)===r.key});
   return S.orders}
-function repOptions(){var a=agg(S.orders);return {days:Object.keys(a.day).sort(),months:Object.keys(a.month).sort()}}
+function repOptions(){var a=agg(S.orders),days=Object.keys(a.day).sort(),w={};days.forEach(function(d){w[weekKey(d)]=1});
+  return {days:days,weeks:Object.keys(w).sort(),months:Object.keys(a.month).sort()}}
 function repPrevList(){var r=S.rep,o=repOptions();
   if(r.mode==='day'){var i=o.days.indexOf(r.key);return i>0?S.orders.filter(function(x){return x.date===o.days[i-1]}):null}
+  if(r.mode==='week'){var w=o.weeks.indexOf(r.key);return w>0?S.orders.filter(function(x){return weekKey(x.date)===o.weeks[w-1]}):null}
   if(r.mode==='month'){var j=o.months.indexOf(r.key);return j>0?S.orders.filter(function(x){return x.date.slice(0,7)===o.months[j-1]}):null}
   return null}
 
@@ -53,3 +60,14 @@ function splitHTML(a,b,la,lb,ca,cb){
   var t=(a+b)||1;
   return '<div class="split"><div style="width:'+(a/t*100)+'%;background:'+ca+'">'+la+'</div><div style="width:'+(b/t*100)+'%;background:'+cb+'">'+lb+'</div></div>';
 }
+
+function repLabel(){var r=S.rep;return r.mode==='day'?fmtDate(r.key):r.mode==='week'?weekLabel(r.key):r.mode==='month'?monthLabel(r.key):'ทั้งหมด'}
+// plain-text summary of the report on screen, for pasting into LINE
+function repSummaryText(A,PA){
+  var L=['Hampresso '+repLabel(),'ยอดขาย '+baht(A.rev)+' · '+A.cups+' แก้ว'+(A.pieces?' · ขนม '+A.pieces+' ชิ้น':'')+' · '+Object.keys(A.bills).length+' บิล'];
+  if(A.costLines){var pr=A.revC-A.cost;L.push('กำไรขั้นต้น '+baht(pr)+' ('+Math.round(pr/A.revC*100)+'%)')}
+  if(PA&&PA.rev){var p=Math.round((A.rev-PA.rev)/PA.rev*100);L.push('เทียบช่วงก่อน '+(p>=0?'+':'')+p+'%')}
+  L.push('โอน '+baht(A.pay.transfer)+' · เงินสด '+baht(A.pay.cash));
+  var top=S.menu.map(function(m){return {n:m.name,v:A.item[m.id]||0}}).filter(function(x){return x.v>0}).sort(function(a,b){return b.v-a.v}).slice(0,5);
+  if(top.length){L.push('ขายดี:');top.forEach(function(x,i){L.push((i+1)+'. '+x.n+' '+x.v)})}
+  return L.join('\n')}

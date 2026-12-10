@@ -1,6 +1,6 @@
 /* Hampresso Note service worker: cache the app shell so it opens offline.
    Bump VERSION when you ship a change, so phones pick up the new files. */
-var VERSION = 'hampresso-v19';
+var VERSION = 'hampresso-v20';
 var SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './theme-init.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/ham-2.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

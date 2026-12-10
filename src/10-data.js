@@ -136,4 +136,5 @@ function pickDefaultDay(){
 }
 function fixRep(){var o=repOptions(),r=S.rep;
   if(r.mode==='day'&&o.days.indexOf(r.key)<0)r.key=o.days[o.days.length-1]||'';
+  if(r.mode==='week'&&o.weeks.indexOf(r.key)<0)r.key=o.weeks[o.weeks.length-1]||'';
   if(r.mode==='month'&&o.months.indexOf(r.key)<0)r.key=o.months[o.months.length-1]||''}

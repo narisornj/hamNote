@@ -58,6 +58,9 @@ document.addEventListener('click',function(e){
     try{navigator.clipboard.writeText(txt).then(function(){toast('คัดลอกสรุปแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
     return}
   if(a==='repmode'){S.rep.mode=v;S.rep.key='';fixRep();render();return}
+  if(a==='repcopy'){var CA=agg(repList()),CP=repPrevList(),ctx=repSummaryText(CA,CP?agg(CP):null);
+    try{navigator.clipboard.writeText(ctx).then(function(){toast('คัดลอกสรุปรายงานแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
+    return}
   if(a==='repdetail'){S.rep.detail=(v==='true');render();return}
   if(a==='addhol'){var hd=document.getElementById('hdate').value,hn=document.getElementById('hname').value.trim();
     if(!hd||!hn){toast('ใส่วันที่และชื่อวันหยุดก่อนนะ');return}

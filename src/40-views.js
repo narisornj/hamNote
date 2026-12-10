@@ -98,19 +98,19 @@ function viewToday(){
   return dayBar()+backupBanner()+tiles+'<section class="paper"><div class="ph"><h2>สมุดวันที่ '+fmtShort(S.workDate)+'</h2><button class="btn ghost small" data-act="copy">'+ic('copy')+' คัดลอกเป็นข้อความ</button></div>'+body+'</section>';
 }
 function delta(cur,prev){
-  if(!prev||!prev.rev)return '';
+  if(!prev)return '';
   var p=Math.round((cur-prev)/prev*100);
   return '<span class="delta '+(p>=0?'up':'dn')+'">'+(p>=0?'▲ +':'▼ ')+p+'% จากช่วงก่อน</span>';
 }
 function viewReports(){
   var o=repOptions(),r=S.rep;
-  var keyOpts=r.mode==='day'?o.days.slice().reverse().map(function(d){return [d,fmtDate(d)]}):r.mode==='month'?o.months.slice().reverse().map(function(m){return [m,monthLabel(m)]}):[];
+  var keyOpts=r.mode==='day'?o.days.slice().reverse().map(function(d){return [d,fmtDate(d)]}):r.mode==='week'?o.weeks.slice().reverse().map(function(w){return [w,weekLabel(w)]}):r.mode==='month'?o.months.slice().reverse().map(function(m){return [m,monthLabel(m)]}):[];
   var sel=keyOpts.length?'<select class="sel" id="repkey" data-in="repkey" aria-label="เลือกช่วงเวลา">'+keyOpts.map(function(k){return '<option value="'+k[0]+'"'+(k[0]===r.key?' selected':'')+'>'+esc(k[1])+'</option>'}).join('')+'</select>':'';
   var A=agg(repList()),P=repPrevList(),PA=P?agg(P):null;
   var ndays=Object.keys(A.day).length,nbills=Object.keys(A.bills).length;
-  var modes='<div class="modes" role="group" aria-label="ช่วงเวลา">'+[['day','รายวัน'],['month','รายเดือน'],['all','ทั้งหมด']].map(function(m){return '<button data-act="repmode" data-v="'+m[0]+'" aria-pressed="'+(r.mode===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
+  var modes='<div class="modes" role="group" aria-label="ช่วงเวลา">'+[['day','รายวัน'],['week','รายสัปดาห์'],['month','รายเดือน'],['all','ทั้งหมด']].map(function(m){return '<button data-act="repmode" data-v="'+m[0]+'" aria-pressed="'+(r.mode===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
   var depth='<div class="modes" role="group" aria-label="ระดับรายละเอียด">'+[[false,'สรุปสั้น'],[true,'ดูละเอียด']].map(function(m){return '<button data-act="repdetail" data-v="'+m[0]+'" aria-pressed="'+(r.detail===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
-  var bar='<div class="repbar">'+modes+sel+depth+'</div>';
+  var bar='<div class="repbar">'+modes+sel+depth+(A.lines?'<button class="btn ghost small" data-act="repcopy">คัดลอกสรุป</button>':'')+'</div>';
   if(!A.lines)return bar+'<div class="card empty"><svg class="mascot lg"><use href="#bun"/></svg><p>ยังไม่มีข้อมูลในช่วงนี้</p>'+(S.orders.length?'':'<button class="btn ghost small" data-act="loaddemo">ลองดูด้วยข้อมูลตัวอย่าง</button>')+'</div>';
 
   var profit=A.revC-A.cost;
@@ -148,9 +148,9 @@ function viewReports(){
       for(var h=lo;h<=hi;h++)rows.push({l:String(h),v:A.hour[h]||0,t:h+':00 · '+(A.hour[h]||0)+' แก้ว'});
       trend=barsHTML(rows,fmtN)}else trend='<p class="note">วันนี้ไม่มีเวลาประทับ (จดย้อนหลัง)</p>';
     ttl='จำนวนแก้วรายชั่วโมง';
-  }else if(r.mode==='month'){
+  }else if(r.mode==='month'||r.mode==='week'){
     var rows2=Object.keys(A.day).sort().map(function(d){return {l:String(pd(d).getDate()),v:A.day[d],t:fmtDate(d)+' · '+baht(A.day[d])}});
-    trend=barsHTML(rows2,function(v){return baht(v)});ttl='ยอดขายรายวันขาย';
+    trend=barsHTML(rows2,function(v){return baht(v)});ttl=r.mode==='week'?'ยอดขายรายวันในสัปดาห์':'ยอดขายรายวันขาย';
   }else{
     var rows3=Object.keys(A.month).sort().map(function(m){return {l:THM[+m.slice(5)-1],v:A.month[m],t:monthLabel(m)+' · '+baht(A.month[m])}});
     trend=barsHTML(rows3,function(v){return baht(v)});ttl='ยอดขายรายเดือน';
@@ -182,6 +182,13 @@ function viewReports(){
   if(!A.costLines)profc='<section class="card"><h2>กำไรแยกเมนู</h2><div class="empty"><svg class="mascot" aria-hidden="true"><use href="#ham"/></svg><p>ยังไม่มีต้นทุน ใส่ต้นทุนต่อแก้วในหน้าตั้งค่า<br>รายการที่จดหลังจากนั้นจะคำนวณกำไรให้</p></div></section>';
   var tg={};Object.keys(A.day).forEach(function(d){var t=(S.days[d]||{}).tags||[];if(!t.length)t=['none'];t.forEach(function(x){var e=tg[x]||(tg[x]={rev:0,n:0});e.rev+=A.day[d];e.n++})});
   var tgRows=Object.keys(tg).map(function(k){return {l:(k==='none'?'วันปกติ (ไม่มีแท็ก)':TAGS[k])+' ('+tg[k].n+' วัน)',v:Math.round(tg[k].rev/tg[k].n),c:k==='none'?'':'pk'}}).sort(function(a,b){return b.v-a.v});
+  var extra='';
+  if(A.costLines&&r.mode!=='day'){var pm=r.mode==='all'?A.monthP:A.dayP,pk=Object.keys(pm).sort();
+    if(pk.length>1)extra+='<section class="card"><h2>'+(r.mode==='all'?'กำไรขั้นต้นรายเดือน':'กำไรขั้นต้นรายวันขาย')+'</h2>'+barsHTML(pk.map(function(k){return {l:r.mode==='all'?THM[+k.slice(5)-1]:String(pd(k).getDate()),v:Math.max(0,pm[k]),t:(r.mode==='all'?monthLabel(k):fmtDate(k))+' · '+baht(pm[k])}}),function(v){return baht(v)})+'<p class="note">นับเฉพาะรายการที่มีต้นทุน</p></section>'}
+  var hk=Object.keys(A.hour).map(Number);
+  if(r.mode!=='day'&&hk.length){var hlo=Math.min(9,Math.min.apply(null,hk)),hhi=Math.max(17,Math.max.apply(null,hk)),hrows=[];
+    for(var hh=hlo;hh<=hhi;hh++)hrows.push({l:String(hh),v:A.hour[hh]||0,t:hh+':00 · '+(A.hour[hh]||0)+' แก้ว'});
+    extra+='<section class="card"><h2>ช่วงเวลาที่ขายดี (แก้วต่อชั่วโมง)</h2>'+barsHTML(hrows,fmtN)+'<p class="note">รวมทุกวันในช่วงที่เลือก เฉพาะรายการที่มีเวลา</p></section>'}
   return head+'<div class="grid2">'+
    '<section class="card"><h2>เมนูขายดี (แก้ว)</h2>'+rankHTML(top8,'')+'</section>'+
    '<section class="card"><h2>เมนูขายน้อยสุด (แก้ว)</h2>'+rankHTML(slow.map(function(x){return {l:x.m.name,v:x.v,slow:true,c:'lav'}}),'lav')+'<p class="note">ใช้ตัดสินใจปรับราคา ปรับสูตร หรือเลิกขาย</p></section>'+
@@ -192,6 +199,7 @@ function viewReports(){
    '<section class="card"><h2>Add-on ที่ลูกค้าเลือก</h2>'+rankHTML(addRows,'pk')+'<p class="note">รายได้เสริมจาก add-on '+baht(A.addonRev)+'</p></section>'+
    '<section class="card"><h2>ลูกค้าประจำ Top 5 (แก้ว)</h2>'+custHTML+'</section>'+
    (kindRows.length>1?'<section class="card"><h2>ยอดเฉลี่ยต่อวัน แยกประเภทวัน</h2>'+rankHTML(kindRows,'pk',function(v){return baht(v)})+'<p class="note">ดูว่าการเปิดวันหยุดนักขัตฤกษ์คุ้มเมื่อเทียบกับเสาร์ อาทิตย์หรือไม่</p></section>':'')+
+   extra+
    (tgRows.length>1?'<section class="card"><h2>ยอดเฉลี่ยต่อวัน แยกตามแท็กวัน</h2>'+rankHTML(tgRows,'pk',function(v){return baht(v)})+'<p class="note">เทียบวันฝนตก อีเวนต์ ปิดถนน กับวันปกติ (วันหนึ่งมีได้หลายแท็ก)</p></section>':'')+
    '</div>';
 }
