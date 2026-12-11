@@ -219,3 +219,71 @@ test('the owner still gets editable fields and the add forms', async () => {
   assert.ok(app.$('[data-in=mprice]') && !app.$('[data-in=mprice]').disabled);
   assert.ok(app.$('[data-act=addmenu]') && app.$('[data-act=delmenu]') && app.$('[data-act=addhol]'));
 });
+
+// ---- avatars --------------------------------------------------------------------------------
+const SVG_OK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000"><circle cx="1000" cy="1000" r="900" fill="#f90"/></svg>';
+async function pickFile(app, name, text) {
+  const input = app.$('#avfile');
+  Object.defineProperty(input, 'files', { value: [new app.w.File([text], name, { type: 'image/svg+xml' })], configurable: true });
+  input.dispatchEvent(new app.w.Event('change', { bubbles: true }));
+}
+
+test('avatars: the admin uploads an SVG, picks it, and it shows with the user name at a fixed size', async () => {
+  const { app, srv } = await signedInAdmin();
+  // before anything is chosen the usual hamster is shown, with the user name under it
+  await app.tab('record');
+  assert.match(app.$('.empty img').getAttribute('src'), /ham-2\.svg/);
+  assert.equal(app.$('.empty .avname').textContent, 'admin');
+
+  await app.tab('settings');
+  await sleep(300);
+  await pickFile(app, 'bad.svg', SVG_OK.replace('<circle', '<script>alert(1)</script><circle'));
+  await sleep(200);
+  assert.equal(srv.tables.avatars.size, 0, 'an SVG with a script is refused');
+  await pickFile(app, 'photo.png', 'x');
+  await sleep(200);
+  assert.equal(srv.tables.avatars.size, 0, 'only .svg files');
+
+  await pickFile(app, 'orange.svg', SVG_OK);
+  const av = await until(() => [...srv.tables.avatars.values()][0], 'avatar stored on the server');
+  assert.equal(av.name, 'orange');
+  const btn = await until(() => app.$(`[data-act=setavatar][data-id="${av.id}"]`), 'avatar offered in the picker');
+  await app.click(btn);
+  await until(() => srv.me.avatarId === av.id, 'choice saved on the server');
+
+  await app.tab('record');
+  const img = app.$('.empty img');
+  assert.match(img.getAttribute('src'), /^data:image\/svg\+xml/);
+  assert.equal(img.getAttribute('width'), '130'); assert.equal(img.getAttribute('height'), '130');   // same box as the old picture, whatever the SVG's own size
+  assert.equal(app.$('.empty .avname').textContent, 'admin');
+
+  // back to the default picture
+  await app.tab('settings');
+  await app.click('[data-act=setavatar][data-id=""]');
+  await until(() => srv.me.avatarId === null, 'default restored');
+});
+
+test('avatars: a helper can choose one but cannot upload or delete', async () => {
+  const srv = fakeSupabase({ role: 'staff' });
+  srv.tables.avatars.set('av1', { id: 'av1', name: 'cat', svg: SVG_OK });
+  const app = await boot({ config: CONFIG, fetchImpl: srv.fetchImpl });
+  apps.push(app);
+  srv.seedMenu(await readKV(app.w, 'menu'));
+  srv.seedAddons(await readKV(app.w, 'addons'));
+  await app.signIn('helper');
+  await until(() => synced(app), 'helper signed in');
+  await app.tab('settings');
+  const btn = await until(() => app.$('[data-act=setavatar][data-id=av1]'), 'avatar offered');
+  assert.equal(app.$('#avfile'), null, 'no upload for helpers');
+  assert.equal(app.$('[data-act=avdel]'), null, 'no delete for helpers');
+  await app.click(btn);
+  await until(() => srv.me.avatarId === 'av1', 'helper choice saved');
+});
+
+test('avatars: without signing in the hamster stays and no name is shown', async () => {
+  const app = await boot({ config: CONFIG, fetchImpl: fakeSupabase().fetchImpl });
+  apps.push(app);
+  await app.tab('record');
+  assert.match(app.$('.empty img').getAttribute('src'), /ham-2\.svg/);
+  assert.equal(app.$('.empty .avname'), null);
+});

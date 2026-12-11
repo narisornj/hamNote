@@ -372,3 +372,13 @@ select.txt{font:inherit;color:inherit}
   .mrow.bk{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mrow .nm{grid-column:1 / -1}
 }
+
+/* avatar: always drawn inside the same fixed box, however large the uploaded SVG is */
+.mascot-img{max-width:100%}
+.empty .avname{display:block;text-align:center;margin-top:8px;font-size:17px;overflow-wrap:anywhere}
+.avgrid{display:flex;flex-wrap:wrap;gap:12px}
+.avo{display:flex;flex-direction:column;align-items:center;gap:6px}
+.avopt{width:72px;height:72px;padding:6px;border:2px solid var(--line-strong);border-radius:18px;background:var(--surface2);cursor:pointer;display:grid;place-items:center}
+.avopt img{width:56px;height:56px;object-fit:contain;display:block}
+.avopt[aria-pressed=true]{border-color:var(--teal,#5bb5a2);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal,#5bb5a2) 35%,transparent)}
+.avo .btn{min-height:30px;padding:0 10px;font-size:12px}

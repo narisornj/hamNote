@@ -3,8 +3,9 @@
 export const SUPABASE_URL = 'https://example.supabase.co';
 
 export function fakeSupabase({ role = 'admin' } = {}) {   // role: what the signed-in user is ('admin' | 'staff')
-  const t = { orders: new Map(), menu_items: new Map(), addons: new Map(), holidays: new Map() };
-  const keyOf = { orders: 'id', menu_items: 'id', addons: 'id', holidays: 'holiday_date' };
+  const t = { orders: new Map(), menu_items: new Map(), addons: new Map(), holidays: new Map(), avatars: new Map() };
+  const keyOf = { orders: 'id', menu_items: 'id', addons: 'id', holidays: 'holiday_date', avatars: 'id' };
+  const me = { avatarId: null };   // the signed-in user's chosen avatar (members.avatar_id)
   const reads = { menu_items: 0 };   // how many times the app pulled the menu
   const log = [];            // every write: { method, table, rows }
   const faults = { down: false, failNext: 0, reject: null }; // reject: (row, table) => true -> HTTP 400 for the whole request
@@ -22,13 +23,24 @@ export function fakeSupabase({ role = 'admin' } = {}) {   // role: what the sign
     if (u.pathname === '/auth/v1/token') return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'U0' } });
     if (!u.pathname.startsWith('/rest/v1/')) return json({}, 404);
     const table = u.pathname.split('/')[3];
-    if (table === 'members') return json(u.searchParams.get('user_id') ? [{ role }] : [{ user_id: 'U0', username: 'admin', role }]);
+    if (table === 'rpc') {   // set_my_avatar
+      const { p_avatar } = JSON.parse(opts.body);
+      if (p_avatar && !t.avatars.has(p_avatar)) return json({ message: 'avatar not found' }, 400);
+      me.avatarId = p_avatar; log.push({ method, table: 'rpc/set_my_avatar', rows: [{ p_avatar }] });
+      return new Response(null, { status: 204 });
+    }
+    if (table === 'avatars' && role !== 'admin' && method !== 'GET') return json({ message: 'row-level security' }, 403);
+    if (table === 'members') {
+      if (u.searchParams.get('select') === 'avatar_id') return json([{ avatar_id: me.avatarId }]);
+      return json(u.searchParams.get('user_id') ? [{ role }] : [{ user_id: 'U0', username: 'admin', role }]);
+    }
     if (!t[table]) return method === 'GET' ? json([]) : new Response('', { status: 201 });
     if (faults.failNext > 0 && method !== 'GET') { faults.failNext--; return json({ message: 'temporarily unavailable' }, 503); }
     const k = keyOf[table];
     if (method === 'GET') { if (table in reads) reads[table]++; return json([...t[table].values()]); }
     if (method === 'POST') {
       const rows = JSON.parse(opts.body);
+      if (table === 'avatars') rows.forEach((r) => { r.id = r.id || 'av-' + clock; });
       if (faults.reject && rows.some((r) => faults.reject(r, table))) return json({ message: 'rejected' }, 400);
       rows.forEach((r) => t[table].set(r[k], { ...(t[table].get(r[k]) || {}), ...r, updated_at: stamp() }));
       log.push({ method, table, rows });
@@ -43,14 +55,14 @@ export function fakeSupabase({ role = 'admin' } = {}) {   // role: what the sign
     }
     if (method === 'DELETE') {
       const ids = inList(u.searchParams.get(k));
-      ids.forEach((id) => t[table].delete(id));
+      ids.forEach((id) => { t[table].delete(id); if (table === 'avatars' && me.avatarId === id) me.avatarId = null; });
       log.push({ method, table, ids });
       return new Response(null, { status: 204 });
     }
     return json({}, 405);
   }
   return {
-    fetchImpl, tables: t, log, faults, reads,
+    fetchImpl, tables: t, log, faults, reads, me,
     writes: (method, table) => log.filter((l) => l.method === method && l.table === table),
     // pretend another device changed a row on the server
     edit(table, id, patch) { const r = t[table].get(id); t[table].set(id, { ...r, ...patch, updated_at: stamp() }); },

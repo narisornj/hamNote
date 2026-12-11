@@ -99,6 +99,10 @@ document.addEventListener('click',function(e){
     if(S.orders.some(function(o){return o.addons.indexOf(id)>=0})){S.delAsk=null;toast('ลบไม่ได้ add-on นี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
     if(S.delAsk!==id){S.delAsk=id;render();return}
     S.delAsk=null;S.addons=S.addons.filter(function(x){return x.id!==id});refreshMaps();cfgChanged('addons',id,'del');render();toast('ลบ add-on แล้ว');return}
+  if(a==='setavatar'){chooseAvatar(id);return}
+  if(a==='avdel'){if(S.sync.role!=='admin')return;
+    if(S.delAsk!==id){S.delAsk=id;render();return}
+    S.delAsk=null;rest('DELETE','avatars?id=in.('+id+')',undefined,'return=minimal').then(function(){return pullAvatars()}).then(function(){render();toast('ลบรูปแล้ว')},function(){toast('ลบรูปไม่สำเร็จ')});return}
   if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
     if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
     S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
@@ -142,6 +146,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
   if(isStaff()&&/^(mcat|mflag|mname|aname|aflag)$/.test(k))return;
+  if(el.id==='avfile'&&el.files&&el.files[0]){uploadAvatar(el.files[0]);el.value='';return}
   if(el.id==='impfile'&&el.files&&el.files[0]){var file=el.files[0],fr=new FileReader();
     fr.onload=function(){try{var d=parseImport(String(fr.result||''));S.pendingImport={d:d,name:file.name,n:d.orders.length};render()}catch(err){S.pendingImport=null;toast('อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์สำรองของ Hampresso')}};
     fr.readAsText(file);return}

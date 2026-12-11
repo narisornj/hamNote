@@ -110,7 +110,7 @@ function applyState(d){
   HOL=Object.assign({},d.holidays);refreshMaps();
 }
 function refreshMaps(){MAP={};S.menu.forEach(function(m){MAP[m.id]=m});AMAP={};S.addons.forEach(function(a){AMAP[a.id]=a})}
-function kvSnapshot(){return {menu:S.menu,addons:S.addons,days:S.days,holidays:HOL,meta:{lastBackup:S.lastBackup,lastPay:S.lastPay,bakery:!!S.bakeryDone},sync:persistSync(),outbox:S.outbox}}
+function kvSnapshot(){return {menu:S.menu,addons:S.addons,avatars:S.avatars,days:S.days,holidays:HOL,meta:{lastBackup:S.lastBackup,lastPay:S.lastPay,bakery:!!S.bakeryDone},sync:persistSync(),outbox:S.outbox}}
 function snapshot(){var k=kvSnapshot();return {app:'hampresso',version:4,exportedAt:new Date().toISOString(),orders:S.orders,menu:k.menu,addons:k.addons,days:k.days,holidays:k.holidays,meta:k.meta}}
 function persist(){var k=kvSnapshot();DB.write(function(os,kv){Object.keys(k).forEach(function(key){kv.put(k[key],key)})})}
 function hasDemo(){return S.orders.some(function(o){return o.demo})}

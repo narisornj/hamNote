@@ -1,12 +1,12 @@
 /* ---------- ซิงค์กับ Supabase (REST ตรง ๆ ไม่ใช้ไลบรารี) ใช้แบบออฟไลน์ก่อน: จดในเครื่องเสมอ แล้วส่งขึ้นเมื่อมีเน็ต ---------- */
 var CFG=window.HAMPRESSO_CONFIG||{};
 var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
-S.users=null;S.delAsk=null;S.userBusy=false;
+S.users=null;S.delAsk=null;S.userBusy=false;S.avatars=[];
 S.sync={session:null,role:null,since:null,last:null,state:'off',err:'',loginErr:'',userDraft:'',busy:null,again:false,timer:null,fails:0,bad:{}};
 function newOutbox(){return {orders:{},days:{},menu:{},addons:{},hol:{}}}
 S.outbox=newOutbox();
 function stamp(){return Date.now()*1000+(SEQ++%1000)}
-function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last}}
+function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.sync.since,last:S.sync.last,avatarId:S.sync.avatarId||null}}
 function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
 function signedIn(){return SYNC_ON&&!!S.sync.session}
 // signed in as a helper (not the owner): the database only lets owners change menu, prices, add-ons and holidays
@@ -59,6 +59,42 @@ function rest(method,path,body,prefer,retried){
 function fetchRole(){return rest('GET','members?select=role&user_id=eq.'+S.sync.session.uid).then(function(rows){
   if(!rows||!rows.length){S.sync.session=null;S.sync.role=null;saveOutbox();throw new Error('บัญชีนี้ถูกลบหรือไม่ได้เป็นสมาชิกของร้านแล้ว ให้แอดมินตรวจสอบ')}
   S.sync.role=rows[0].role})}
+// ---- avatars: SVG pictures uploaded by an admin; every user picks one ----
+var AV_MAX=150000;
+function avatarUri(svg){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}   // shown only through <img>, so scripts inside an SVG never run
+function myAvatar(){var id=S.sync.avatarId;return id?(S.avatars.filter(function(a){return a.id===id})[0]||null):null}
+function pullAvatars(){
+  var before=JSON.stringify([S.avatars,S.sync.avatarId]);
+  return rest('GET','avatars?select=id,name,svg&order=created_at.asc').then(function(rows){S.avatars=rows||[];
+    return rest('GET','members?select=avatar_id&user_id=eq.'+S.sync.session.uid)}).then(function(m){S.sync.avatarId=(m&&m[0]&&m[0].avatar_id)||null;
+    var ch=before!==JSON.stringify([S.avatars,S.sync.avatarId]);if(ch){persist();saveOutbox()}return ch})}
+function chooseAvatar(id){
+  var prev=S.sync.avatarId;S.sync.avatarId=id||null;saveOutbox();render();
+  rest('POST','rpc/set_my_avatar',{p_avatar:id||null}).then(function(){toast('เปลี่ยนรูปประจำตัวแล้ว')},function(e){
+    S.sync.avatarId=prev;saveOutbox();render();toast(isNetErr(e)?'ต้องออนไลน์ถึงจะเปลี่ยนรูปได้':'เปลี่ยนรูปไม่สำเร็จ')})}
+// returns an error message, or '' when the text is a plain, script-free SVG
+function checkSvg(t){
+  if(!t||t.length>AV_MAX)return 'ไฟล์ใหญ่เกินไป (ไม่เกิน 150 KB)';
+  if(/<script|<foreignObject|<iframe|<!ENTITY|javascript:|\son[a-z]+\s*=/i.test(t))return 'ไฟล์ SVG นี้มีสคริปต์หรือส่วนที่ไม่ปลอดภัย';
+  var d;try{d=new DOMParser().parseFromString(t,'image/svg+xml')}catch(e){return 'อ่านไฟล์ SVG ไม่ได้'}
+  if(d.getElementsByTagName('parsererror').length||!d.documentElement||d.documentElement.localName!=='svg')return 'ไม่ใช่ไฟล์ SVG ที่ถูกต้อง';
+  return ''}
+function uploadAvatar(file){
+  if(S.sync.role!=='admin')return;
+  if(!/\.svg$/i.test(file.name)){toast('ใช้ได้เฉพาะไฟล์ .svg');return}
+  var fr=new FileReader();
+  fr.onload=function(){var t=String(fr.result||''),er=checkSvg(t);if(er){toast(er);return}
+    rest('POST','avatars',[{name:file.name.replace(/\.svg$/i,'').slice(0,40),svg:t}],'return=minimal').then(function(){return pullAvatars()}).then(function(){render();toast('อัปโหลดรูปแล้ว')},function(e){toast('อัปโหลดไม่สำเร็จ'+(isNetErr(e)?' (ต้องออนไลน์)':''))})};
+  fr.onerror=function(){toast('อ่านไฟล์ไม่ได้')};fr.readAsText(file)}
+function avatarCard(){
+  if(!signedIn())return '';
+  var admin=S.sync.role==='admin',cur=S.sync.avatarId||'';
+  function opt(id,src,label,del){return '<div class="avo"><button class="avopt" data-act="setavatar" data-id="'+id+'" aria-pressed="'+(cur===id)+'" aria-label="'+esc(label)+'"><img src="'+src+'" alt="" width="56" height="56"></button>'+
+    (del?'<button class="btn ghost small" data-act="avdel" data-id="'+id+'">'+(S.delAsk===id?'ยืนยันลบ':'ลบ')+'</button>':'')+'</div>'}
+  var opts=opt('','icons/ham-2.svg','รูปเริ่มต้น',false)+S.avatars.map(function(a){return opt(a.id,avatarUri(a.svg),a.name||'รูป',admin)}).join('');
+  return '<section class="card"><h2>รูปประจำตัว</h2><div class="avgrid">'+opts+'</div>'+
+    (S.avatars.length?'':'<p class="note">ยังไม่มีรูปให้เลือก'+(admin?'':' ให้แอดมินอัปโหลดรูปก่อน')+'</p>')+
+    (admin?'<div class="fld" style="margin-top:12px"><label for="avfile">อัปโหลดรูป (.svg ไม่เกิน 150 KB)</label><input type="file" id="avfile" accept=".svg,image/svg+xml"></div><p class="note">รูปจะแสดงในกรอบขนาดคงที่ ไม่ว่าไฟล์จะใหญ่แค่ไหน</p>':'')+'</section>'}
 function fnCall(body,needAuth){
   return (needAuth?ensureToken():Promise.resolve(CFG.supabaseKey)).then(function(tok){
     return fetch(CFG.supabaseUrl+'/functions/v1/admin-users',{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)})}).then(function(r){
@@ -179,7 +215,8 @@ function syncNow(manual){
   if(navigator.onLine===false){S.sync.state='offline';renderSyncBadge();return Promise.resolve()}
   S.sync.state='busy';S.sync.err='';renderSyncBadge();
   var changed=false;
-  S.sync.busy=fetchRole().then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c;S.sync.fails=0;S.sync.state='ok';S.sync.last=new Date().toISOString();
+  var avCh=false;
+  S.sync.busy=fetchRole().then(function(){return pullAvatars().then(function(c){avCh=c},function(){})}).then(function(){return pushAll()}).then(function(){return pullAll()}).then(function(c){changed=c||avCh;S.sync.fails=0;S.sync.state='ok';S.sync.last=new Date().toISOString();
     var nb=Object.keys(S.sync.bad).length;if(nb){S.sync.state='err';S.sync.err='มี '+nb+' รายการที่เซิร์ฟเวอร์ไม่รับ (ข้อมูลไม่ถูกต้อง) แก้ไขรายการนั้นแล้วระบบจะลองส่งใหม่'}
     saveOutbox();loadUsers()}).catch(function(e){
     if(e&&e.auth){S.sync.state='off';S.sync.err='';S.sync.loginErr='หมดอายุการเข้าสู่ระบบ ให้เข้าสู่ระบบใหม่ (ข้อมูลในเครื่องยังอยู่ และรอส่งต่อหลังเข้าสู่ระบบ)'}
@@ -219,7 +256,7 @@ function syncCard(){
     '<p class="note" style="margin:0 0 10px">สถานะ: '+esc(syncLabel())+(s.state==='err'&&s.err?' ('+esc(s.err)+')':'')+(s.last?' · ล่าสุด '+new Date(s.last).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'')+
     (n?' · รอส่ง '+n+' รายการ':'')+(s.role!=='admin'?'<br>ผู้ช่วยจดออร์เดอร์ได้ แต่ดูเมนู ราคา และต้นทุนได้อย่างเดียว แอดมินเป็นคนแก้':'')+'</p>'+
     '<p class="note" style="margin:0 0 10px">ซิงค์ให้อัตโนมัติ ไม่ต้องกดอะไร จดตอนไม่มีเน็ตได้ ข้อมูลจะถูกส่งเมื่อกลับมาออนไลน์</p>'+
-    '<div class="chips">'+(s.state==='err'?'<button class="btn small" data-act="syncnow">ลองซิงค์ใหม่</button>':'')+'<button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+usersCard()}
+    '<div class="chips">'+(s.state==='err'?'<button class="btn small" data-act="syncnow">ลองซิงค์ใหม่</button>':'')+'<button class="btn ghost small" data-act="signout">ออกจากระบบ</button></div></section>'+avatarCard()+usersCard()}
 function usersCard(){
   if(!signedIn())return '';var s=S.sync;
   var mine='<section class="card"><h2>เปลี่ยนรหัสผ่านของฉัน</h2><div class="frow f3"><div class="fld"><label for="cp-cur">รหัสผ่านเดิม</label><input class="txt" type="password" id="cp-cur" autocomplete="current-password"></div>'+
@@ -247,7 +284,8 @@ function init(){
     if(d.kv&&d.kv.menu)applyState({orders:d.orders,menu:d.kv.menu,addons:d.kv.addons,days:d.kv.days,holidays:d.kv.holidays,meta:d.kv.meta});
     else{applyState({});persist()}
     S.outbox=normalizeOutbox(d.kv&&d.kv.outbox);
-    if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null}
+    if(d.kv&&d.kv.sync){var sy=d.kv.sync;S.sync.session=sy.session||null;S.sync.role=sy.role||null;S.sync.since=sy.since||null;S.sync.last=sy.last||null;S.sync.avatarId=sy.avatarId||null}
+    S.avatars=(d.kv&&d.kv.avatars)||[];
     ensureBakery();
     if(S.migrated)DB.replaceAll(S.orders,kvSnapshot());
     S.sync.state=signedIn()?'idle':'off';

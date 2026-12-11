@@ -30,7 +30,8 @@ function tileHTML(m){
    '<span class="nm">'+esc(m.name)+'</span>'+(isBk(m)?'<span class="pr"><span class="'+(m.hot==null?'off':'')+'">'+(m.hot==null?'ยังไม่ตั้งราคา':'฿ '+m.hot)+'</span></span>':'<span class="pr"><span class="'+(m.hot==null?'off':'')+'">ร้อน '+(m.hot==null?'-':m.hot)+'</span><span class="'+(m.ice==null?'off':'')+'">เย็น '+(m.ice==null?'-':m.ice)+'</span></span>')+'</button>';
 }
 function panelInner(){
-  if(!F)return '<div class="empty"><img class="mascot-img" src="icons/ham-2.svg" alt="" width="130" height="130"><p>แตะเมนูทางซ้าย<br>เพื่อเริ่มจดออร์เดอร์</p></div>';
+  if(!F){var av=signedIn()?myAvatar():null;
+    return '<div class="empty"><img class="mascot-img" src="'+(av?avatarUri(av.svg):'icons/ham-2.svg')+'" alt="" width="130" height="130">'+(signedIn()?'<b class="avname">'+esc(S.sync.session.username||'')+'</b>':'')+'<p>แตะเมนูทางซ้าย<br>เพื่อเริ่มจดออร์เดอร์</p></div>'}
   var m=MAP[F.item];
   function tb(t,l){var p=m[t];return '<button class="seg'+(F.temp===t?' on':'')+'" data-act="temp" data-v="'+t+'"'+(p==null?' disabled':'')+'>'+l+'<small>'+(p==null?'ไม่มีขาย':'฿'+p)+'</small></button>'}
   var sw=Object.keys(SWEET).map(function(k){return '<button class="chip sw'+(F.sweet===k?' on':'')+'" data-act="sweet" data-v="'+k+'">'+SWEET[k]+'</button>'}).join('');
