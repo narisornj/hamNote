@@ -88,7 +88,8 @@ nav.tabs button[aria-current="page"] svg{stroke:var(--pink)}
 .stat b{font-family:var(--font-display);font-size:16px}
 
 /* record */
-.rec-grid{display:grid;gap:14px;grid-template-columns:1fr;align-items:start}
+.rec-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+.rec-grid>*{min-width:0}
 @media(min-width:900px){.rec-grid{grid-template-columns:minmax(0,1fr) 390px}}
 .cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
 .cat{border:2px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:8px 16px;font-family:var(--font-display);font-weight:600;white-space:nowrap;min-height:42px}
@@ -397,3 +398,8 @@ select.txt{font:inherit;color:inherit}
 .mchip{border:2px solid var(--line-strong);background:var(--surface2);color:inherit;border-radius:12px;min-height:42px;font:inherit;font-weight:600;cursor:pointer}
 .mchip[aria-pressed=true]{background:var(--tomato,#d6604f);border-color:var(--tomato,#d6604f);color:#fff}
 .mchip:disabled{opacity:.35;cursor:default}
+
+/* phones: segmented controls shrink to fit instead of widening the page */
+.modes{max-width:100%}
+.modes button{min-width:0;flex:0 1 auto}
+@media(max-width:480px){.modes button{padding:7px 10px}}
