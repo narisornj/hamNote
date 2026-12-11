@@ -259,6 +259,9 @@ textarea.txt{resize:vertical;font-size:13px;font-family:var(--font-body)}
 .mrow{grid-template-columns:minmax(0,1fr) 68px 68px 68px auto}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px;gap:8px;align-items:center;padding:8px 0;border-top:1.5px solid var(--line)}
 .arow:first-of-type{border-top:0}
+.arow .nm{min-width:0}
+.arow .flags{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.arow .flags .btn{min-height:34px;padding:2px 12px}
 .arow input[type=number]{width:100%;border:2px solid var(--line-strong);background:var(--surface2);border-radius:12px;padding:6px;text-align:center;min-height:40px}
 .hrow{display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1.5px solid var(--line)}
 .hrow .d{width:150px;flex:none;font-size:13px}

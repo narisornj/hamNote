@@ -66,6 +66,61 @@ test('a deleted menu item is soft-deleted on the server and stays gone', async (
   assert.ok(!app.$$('[data-in=mname]').some((i) => i.value === 'Test Latte'));
 });
 
+test('add-ons: add, rename, hide, and delete all sync; one that was sold cannot be deleted', async () => {
+  const srv = fakeSupabase();
+  const app = await boot({ config: CONFIG, fetchImpl: srv.fetchImpl });
+  apps.push(app);
+  srv.seedMenu(await readKV(app.w, 'menu'));
+  srv.seedAddons(await readKV(app.w, 'addons'));
+  await app.signIn();
+  await until(() => synced(app), 'first sync');
+  await app.tab('settings');
+  await app.click('[data-act=mtab][data-v=addon]');
+
+  // add
+  await sleep(300);   // let the first pull's re-render settle (it would clear half-typed fields)
+  await app.setValue('#an-name', 'Whipped Cream');
+  await app.setValue('#an-price', '15');
+  await app.setValue('#an-cost', '5');
+  await app.click('[data-act=addaddon]');
+  const row = await until(() => [...srv.tables.addons.values()].find((r) => r.name === 'Whipped Cream'), 'new add-on on the server');
+  assert.equal(row.price, 15); assert.equal(row.cost, 5); assert.equal(row.active, true);
+  await app.setValue('#an-name', 'whipped cream');
+  await app.click('[data-act=addaddon]');
+  assert.equal([...srv.tables.addons.values()].filter((r) => /whipped/i.test(r.name)).length, 1, 'duplicate names are refused');
+
+  // it shows up on the order form, rename + hide are synced and hide removes it from the form
+  await app.tab('record'); await app.cat('coffee'); await app.pick('Latte');
+  assert.ok(app.$$('[data-act=addon]').some((b) => b.textContent.includes('Whipped Cream')), 'offered when recording');
+  await app.tab('settings'); await app.click('[data-act=mtab][data-v=addon]');
+  await app.setValue(`[data-in=aname][data-id="${row.id}"]`, 'Cream');
+  await until(() => srv.tables.addons.get(row.id).name === 'Cream', 'rename synced');
+  const flag = () => app.$(`[data-in=aflag][data-id="${row.id}"][data-f=active]`);
+  flag().checked = false; flag().dispatchEvent(new app.w.Event('change', { bubbles: true }));
+  await until(() => srv.tables.addons.get(row.id).active === false, 'hide synced');
+  await app.tab('record'); await app.cat('coffee'); await app.pick('Latte');
+  assert.ok(!app.$$('[data-act=addon]').some((b) => b.textContent.includes('Cream')), 'hidden add-on is not offered');
+
+  // delete (confirm click), soft-deleted on the server
+  await app.tab('settings'); await app.click('[data-act=mtab][data-v=addon]');
+  await app.click(`[data-act=deladdon][data-id="${row.id}"]`);
+  await app.click(`[data-act=deladdon][data-id="${row.id}"]`);
+  await until(() => srv.tables.addons.get(row.id).deleted_at, 'soft delete synced');
+  assert.ok(!app.$(`[data-in=aname][data-id="${row.id}"]`), 'gone from the list');
+
+  // an add-on that is on a sold order cannot be deleted
+  await app.tab('record'); await app.cat('coffee'); await app.pick('Latte');
+  await app.click('[data-act=addon]');   // first add-on chip
+  await app.save();
+  await until(() => srv.tables.orders.size === 1, 'order with an add-on');
+  const used = [...srv.tables.orders.values()][0].addon_ids[0];
+  await app.tab('settings'); await app.click('[data-act=mtab][data-v=addon]');
+  await app.click(`[data-act=deladdon][data-id="${used}"]`);
+  await app.click(`[data-act=deladdon][data-id="${used}"]`);
+  assert.ok(app.$(`[data-in=aname][data-id="${used}"]`), 'still listed');
+  assert.ok(!srv.tables.addons.get(used).deleted_at, 'not deleted on the server');
+});
+
 test('a failed sync retries by itself and the order arrives', async () => {
   const { app, srv } = await signedInAdmin();
   srv.faults.down = true;
@@ -140,11 +195,13 @@ test('a helper can record orders but the menu, prices, add-ons and holidays are 
   assert.match(app.$('#view').textContent, /ผู้ช่วยดูเมนู ราคา ต้นทุน/, 'explains why it is read-only');
   for (const tab of ['coffee', 'bakery', 'addon']) {
     await app.click(`[data-act=mtab][data-v=${tab}]`);
-    const fields = app.$$('[data-in=mname],[data-in=mprice],[data-in=mcost],[data-in=mcat],[data-in=mflag],[data-in=aprice],[data-in=acost]');
+    const fields = app.$$('[data-in=mname],[data-in=mprice],[data-in=mcost],[data-in=mcat],[data-in=mflag],[data-in=aprice],[data-in=acost],[data-in=aname],[data-in=aflag]');
     assert.ok(fields.length > 0, tab + ' tab shows its fields');
     assert.ok(fields.every((f) => f.disabled), tab + ': every field is disabled');
   }
   assert.equal(app.$('[data-act=delmenu]'), null, 'no delete buttons');
+  assert.equal(app.$('[data-act=deladdon]'), null, 'no add-on delete buttons');
+  assert.equal(app.$('[data-act=addaddon]'), null, 'no add-on form');
   assert.equal(app.$('[data-act=addmenu]'), null, 'no add-menu form');
   assert.equal(app.$('[data-act=addhol]'), null, 'no add-holiday form');
   assert.equal(app.$('[data-act=delhol]'), null, 'no delete-holiday buttons');

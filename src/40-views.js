@@ -34,7 +34,7 @@ function panelInner(){
   var m=MAP[F.item];
   function tb(t,l){var p=m[t];return '<button class="seg'+(F.temp===t?' on':'')+'" data-act="temp" data-v="'+t+'"'+(p==null?' disabled':'')+'>'+l+'<small>'+(p==null?'ไม่มีขาย':'฿'+p)+'</small></button>'}
   var sw=Object.keys(SWEET).map(function(k){return '<button class="chip sw'+(F.sweet===k?' on':'')+'" data-act="sweet" data-v="'+k+'">'+SWEET[k]+'</button>'}).join('');
-  var ad=S.addons.map(function(a){var on=F.addons.indexOf(a.id)>=0;return '<button class="chip'+(on?' on':'')+(a.special?' sp':'')+'" data-act="addon" data-v="'+a.id+'" aria-pressed="'+on+'">'+esc(a.name)+'<small>+'+a.price+'</small></button>'}).join('');
+  var ad=S.addons.filter(function(a){return a.active!==false||F.addons.indexOf(a.id)>=0}).map(function(a){var on=F.addons.indexOf(a.id)>=0;return '<button class="chip'+(on?' on':'')+(a.special?' sp':'')+'" data-act="addon" data-v="'+a.id+'" aria-pressed="'+on+'">'+esc(a.name)+'<small>+'+a.price+'</small></button>'}).join('');
   var q=[1,2,3,4,5,6].map(function(n){return '<button class="chip'+(F.qty===n?' on':'')+'" data-act="qtyset" data-v="'+n+'">'+n+'</button>'}).join('');
   var cu=recentRegulars().slice(0,5).map(function(n){return '<button class="chip cu'+(F.cust===n?' on':'')+'" data-act="cust" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('');
   var fav=F.cust?favOf(F.cust):null;
@@ -212,7 +212,7 @@ function viewReports(){
    '</div>';
 }
 // read-only copy of a settings fragment (helpers cannot change the menu): inputs disabled, delete buttons removed
-function lockHTML(h){return h.replace(/<(input|select) /g,'<$1 disabled ').replace(/<button class="btn ghost small" data-act="delmenu"[^>]*>[^<]*<\/button>/g,'')}
+function lockHTML(h){return h.replace(/<(input|select) /g,'<$1 disabled ').replace(/<button class="btn ghost small" data-act="del(?:menu|addon)"[^>]*>[^<]*<\/button>/g,'')}
 function viewSettings(){
   var ro=isStaff();
   var secsBy={};CATLIST.forEach(function(c){
@@ -232,8 +232,11 @@ function viewSettings(){
      '<button class="btn small" data-act="addmenu" data-v="'+c+'">เพิ่มเมนู</button></div></div></section>';
     if(ro)secsBy[c]=secsBy[c].replace(/<div class="addmenu">[\s\S]*<\/section>$/,'</section>');
   });
-  var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><span class="nm">'+esc(a.name)+(a.special?' <span class="pill hol">Special</span>':'')+'</span><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'"></div>'}).join('')+'</section>';
-  if(ro)ad=lockHTML(ad);
+  var ad='<section class="card"><h2><span class="pill">Add-on</span></h2>'+S.addons.map(function(a){return '<div class="arow"><input class="txt nm" data-in="aname" data-id="'+a.id+'" value="'+esc(a.name)+'" maxlength="40" aria-label="ชื่อ add-on"><input type="number" inputmode="numeric" min="0" data-in="aprice" data-id="'+a.id+'" value="'+a.price+'" placeholder="ราคา" aria-label="ราคา '+esc(a.name)+'"><input type="number" inputmode="numeric" min="0" data-in="acost" data-id="'+a.id+'" value="'+(a.cost==null?'':a.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(a.name)+'">'+
+    '<span class="flags"><label class="sw"><input type="checkbox" data-in="aflag" data-id="'+a.id+'" data-f="active"'+(a.active!==false?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="aflag" data-id="'+a.id+'" data-f="special"'+(a.special?' checked':'')+'>Special</label>'+
+    '<button class="btn ghost small" data-act="deladdon" data-id="'+a.id+'">'+(S.delAsk===a.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>'}).join('')+
+    '<div class="addmenu"><b>เพิ่ม Add-on</b><div class="frow f3m"><div class="fld"><label for="an-name">ชื่อ</label><input class="txt" id="an-name" maxlength="40" placeholder="เช่น Whipped Cream"></div><div class="fld"><label for="an-price">ราคา (฿)</label><input class="txt" id="an-price" type="number" inputmode="numeric" min="0" placeholder="0"></div><div class="fld"><label for="an-cost">ต้นทุน (฿)</label><input class="txt" id="an-cost" type="number" inputmode="numeric" min="0" placeholder="ไม่บังคับ"></div></div><button class="btn small" data-act="addaddon">เพิ่ม Add-on</button></div></section>';
+  if(ro)ad=lockHTML(ad.replace(/<div class="addmenu">[\s\S]*<\/section>$/,'</section>'));
   var mt=S.mtab||'coffee';
   var mtabs='<div class="cats" role="tablist" aria-label="หมวดเมนู">'+[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['addon','Add-on']].map(function(c){var n=c[0]==='addon'?S.addons.length:S.menu.filter(function(m){return m.cat===c[0]}).length;
     return '<button class="cat '+c[0]+'" role="tab" data-act="mtab" data-v="'+c[0]+'" aria-pressed="'+(mt===c[0])+'" aria-selected="'+(mt===c[0])+'">'+c[1]+' <span class="cnt">'+n+'</span></button>'}).join('')+'</div>';

@@ -2,7 +2,7 @@
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),id=el.getAttribute('data-id');
-  if(isStaff()&&/^(addmenu|delmenu|addhol|delhol)$/.test(a)){toast('ผู้ช่วยแก้เมนูและวันหยุดไม่ได้ ให้แอดมินเป็นคนแก้');return}
+  if(isStaff()&&/^(addmenu|delmenu|addaddon|deladdon|addhol|delhol)$/.test(a)){toast('ผู้ช่วยแก้เมนูและวันหยุดไม่ได้ ให้แอดมินเป็นคนแก้');return}
   if(a==='theme'){toggleTheme();return}
   if(a==='nav'){S.screen=v;S.sheet=false;if(v==='settings')loadUsers();
     if(v==='reports')fixRep();
@@ -90,6 +90,15 @@ document.addEventListener('click',function(e){
     if(S.orders.some(function(o){return o.item===id})){S.delAsk=null;toast('ลบไม่ได้ เมนูนี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
     if(S.delAsk!==id){S.delAsk=id;render();return}
     S.delAsk=null;S.menu=S.menu.filter(function(m){return m.id!==id});refreshMaps();cfgChanged('menu',id,'del');render();toast('ลบเมนูแล้ว');return}
+  if(a==='addaddon'){var xn=(document.getElementById('an-name').value||'').trim(),xp=document.getElementById('an-price').value,xc=document.getElementById('an-cost').value;
+    if(!xn){toast('ใส่ชื่อ add-on ก่อนนะ');return}
+    if(S.addons.some(function(x){return x.name.toLowerCase()===xn.toLowerCase()})){toast('มี add-on ชื่อนี้แล้ว');return}
+    var na={id:uuid(),name:xn,price:xp===''?0:Math.max(0,Number(xp)||0),cost:xc===''?null:Math.max(0,Number(xc)||0),special:false,active:true};
+    S.addons.push(na);refreshMaps();cfgChanged('addons',na.id);render();toast('เพิ่ม add-on แล้ว');return}
+  if(a==='deladdon'){var da=AMAP[id];if(!da)return;
+    if(S.orders.some(function(o){return o.addons.indexOf(id)>=0})){S.delAsk=null;toast('ลบไม่ได้ add-on นี้มีรายการขายแล้ว ปิด "ขายอยู่" แทนเพื่อซ่อนจากหน้าจด');render();return}
+    if(S.delAsk!==id){S.delAsk=id;render();return}
+    S.delAsk=null;S.addons=S.addons.filter(function(x){return x.id!==id});refreshMaps();cfgChanged('addons',id,'del');render();toast('ลบ add-on แล้ว');return}
   if(a==='signin'){var em=(document.getElementById('sync-user').value||'').trim().toLowerCase(),pw=document.getElementById('sync-pw').value||'';
     if(!em||!pw){toast('ใส่ชื่อผู้ใช้และรหัสผ่านก่อนนะ');return}
     S.sync.userDraft=em;S.sync.loginErr='';S.sync.state='busy';render();
@@ -117,7 +126,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');if(!k)return;
-  if(isStaff()&&/^(mprice|mname|mcost|aprice|acost|mflag)$/.test(k))return;
+  if(isStaff()&&/^(mprice|mname|mcost|aprice|acost|aname|aflag|mflag)$/.test(k))return;
   if(k==='qty'&&F){F.qty=Math.max(1,parseInt(el.value,10)||1);var t=document.getElementById('tot');if(t)t.textContent=baht(net(F))}
   else if(k==='disc'&&F){F.disc=Math.max(0,Number(el.value)||0);var t2=document.getElementById('tot');if(t2)t2.textContent=baht(net(F))}
   else if(k==='cust'&&F){F.cust=el.value}
@@ -126,12 +135,13 @@ document.addEventListener('input',function(e){
   else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',m.id)}
   else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged('menu',el.getAttribute('data-id'))}}
   else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',el.getAttribute('data-id'))}
+  else if(k==='aname'){var anv=el.value.trim();if(anv){AMAP[el.getAttribute('data-id')].name=anv;cfgChanged('addons',el.getAttribute('data-id'))}}
   else if(k==='aprice'){AMAP[el.getAttribute('data-id')].price=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
   else if(k==='acost'){AMAP[el.getAttribute('data-id')].cost=Math.max(0,Number(el.value)||0);cfgChanged('addons',el.getAttribute('data-id'))}
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
-  if(isStaff()&&/^(mcat|mflag|mname)$/.test(k))return;
+  if(isStaff()&&/^(mcat|mflag|mname|aname|aflag)$/.test(k))return;
   if(el.id==='impfile'&&el.files&&el.files[0]){var file=el.files[0],fr=new FileReader();
     fr.onload=function(){try{var d=parseImport(String(fr.result||''));S.pendingImport={d:d,name:file.name,n:d.orders.length};render()}catch(err){S.pendingImport=null;toast('อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์สำรองของ Hampresso')}};
     fr.readAsText(file);return}
@@ -139,6 +149,8 @@ document.addEventListener('change',function(e){
   if(k==='datepick'&&el.value){setDay(el.value)}
   else if(k==='repkey'){S.rep.key=el.value;render()}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
+  else if(k==='aname'){if(!el.value.trim()){el.value=AMAP[el.getAttribute('data-id')].name}}
+  else if(k==='aflag'){AMAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('addons',el.getAttribute('data-id'));render()}
   else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged('menu',mm.id);render()}
   else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('menu',el.getAttribute('data-id'))}
 });
