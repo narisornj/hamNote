@@ -220,6 +220,30 @@ test('the owner still gets editable fields and the add forms', async () => {
   assert.ok(app.$('[data-act=addmenu]') && app.$('[data-act=delmenu]') && app.$('[data-act=addhol]'));
 });
 
+// ---- who recorded an order ------------------------------------------------------------------
+test('orders remember who recorded them; the name shows only once two people have recorded', async () => {
+  const { app, srv, menu } = await signedInAdmin();
+  await app.tab('record');
+  await app.cat('coffee'); await app.pick(coffee(menu)[0].name); await app.save();
+  const row = await until(() => [...srv.tables.orders.values()][0], 'order on the server');
+  assert.equal(row.created_by_name, 'admin');
+  assert.doesNotMatch(app.$('.recent, #view').textContent, /✎/, 'one person -> no clutter');
+
+  // another person's order arrives from the server
+  srv.tables.orders.set('other-1', { ...row, id: 'other-1', created_by_name: 'พี่หนุ่ม', updated_at: '2026-12-31T00:00:00+00:00' });
+  const pulls = srv.reads.menu_items;
+  app.w.dispatchEvent(new app.w.Event('online'));
+  await until(() => srv.reads.menu_items > pulls, 'another pull');
+  await until(() => /✎ พี่หนุ่ม/.test(app.$('#view').textContent), 'the other name appears');
+  assert.match(app.$('#view').textContent, /✎ admin/);
+
+  // report: who recorded how many cups (detailed view)
+  await app.tab('reports');
+  await app.click('[data-act=repdetail][data-v=true]');
+  const card = app.$$('#view h2').find((h) => /ผู้จดออร์เดอร์/.test(h.textContent));
+  assert.ok(card, 'report has a per-person card');
+});
+
 // ---- avatars --------------------------------------------------------------------------------
 const SVG_OK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000"><circle cx="1000" cy="1000" r="900" fill="#f90"/></svg>';
 async function pickFile(app, name, text) {

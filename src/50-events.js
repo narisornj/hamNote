@@ -47,7 +47,7 @@ document.addEventListener('click',function(e){
     var last=dayOrders(S.workDate).slice(-1)[0];
     var b=F.addBill&&last?last.bill:uuid();
     var time=S.backfill?(F.time||null):(S.workDate===todayStr()?hh:null);
-    var line={id:uuid(),ts:Date.now(),date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time};
+    var line={id:uuid(),ts:Date.now(),date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time,by:signedIn()?(S.sync.session.username||''):''};
     S.orders.push(line);S.lastPay=F.pay;DB.putOrder(line);markOrder(line.id,'put');persist();
     toast('บันทึกแล้ว บิล '+billNo(line)+' · '+m.name+' ×'+F.qty);
     F=null;S.sheet=false;render();return}

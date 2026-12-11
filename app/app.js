@@ -320,10 +320,10 @@ function userAct(body,okMsg,after){
 
 function chunk(a,n){var o=[];for(var i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
 function orderRow(o){return {id:o.id,sale_date:o.date,bill_id:o.bill,item_id:o.item,temp:o.temp,sweetness:o.sweet,addon_ids:o.addons,qty:o.qty,customer:o.cust||'',note:o.note||'',
-  pay:o.pay,discount:o.disc||0,price:o.price,cost:o.cost==null?null:o.cost,order_time:o.time||null,created_at:new Date(o.ts||Date.now()).toISOString(),deleted_at:null}}
+  pay:o.pay,discount:o.disc||0,price:o.price,cost:o.cost==null?null:o.cost,order_time:o.time||null,created_by_name:o.by||null,created_at:new Date(o.ts||Date.now()).toISOString(),deleted_at:null}}
 function localOrder(r){return {id:r.id,date:r.sale_date,bill:r.bill_id,item:r.item_id,temp:r.temp,sweet:r.sweetness,addons:r.addon_ids||[],qty:r.qty,cust:r.customer||'',note:r.note||'',
-  pay:r.pay,disc:r.discount||0,price:r.price,cost:r.cost==null?null:r.cost,time:r.order_time?String(r.order_time).slice(0,5):null,ts:Date.parse(r.created_at)}}
-function sameOrder(a,b){return ['date','bill','item','temp','sweet','qty','cust','note','pay','disc','price','cost','time'].every(function(k){return a[k]===b[k]})&&a.addons.join()===b.addons.join()}
+  pay:r.pay,disc:r.discount||0,price:r.price,cost:r.cost==null?null:r.cost,time:r.order_time?String(r.order_time).slice(0,5):null,by:r.created_by_name||'',ts:Date.parse(r.created_at)}}
+function sameOrder(a,b){return ['date','bill','item','temp','sweet','qty','cust','note','pay','disc','price','cost','time'].every(function(k){return a[k]===b[k]})&&a.addons.join()===b.addons.join()&&(a.by||'')===(b.by||'')}
 
 // a request the server rejected as invalid for this row (not "try again later"): retrying the same row can never succeed
 function invalidReq(e){return !!e&&e.status>=400&&e.status<500&&[401,408,429].indexOf(e.status)<0}
@@ -525,6 +525,9 @@ function coreKey(f){return [f.item,f.temp,f.addons.slice().sort().join('+'),f.qt
 function net(f){if(f.orig&&coreKey(f)===f.origKey)return f.orig.price;return Math.max(0,gross(f)-(f.disc||0))}
 function unitCost(f){if(f.orig&&coreKey(f)===f.origKey)return f.orig.cost==null?null:f.orig.cost;var m=MAP[f.item];if(m.cost==null)return null;
   return (m.cost+sum(f.addons.map(function(id){return AMAP[id]?(AMAP[id].cost||0):0}))) * f.qty}
+// who recorded an order: shown only when more than one person has recorded orders
+function multiBy(){var s={},n=0;S.orders.forEach(function(o){if(o.by&&!s[o.by]){s[o.by]=1;n++}});return n>1}
+function byTxt(o,mb){return mb&&o.by?'✎ '+o.by:''}
 function lineText(o){
   var m=MAP[o.item]||{name:'(เมนูที่ลบแล้ว)'};
   var t=isBk(m)?m.name:m.name+' '+(o.temp==='hot'?'ร้อน':'เย็น')+' '+SWEET[o.sweet];
@@ -698,8 +701,9 @@ function viewRecord(){
   var menu=S.menu.filter(function(m){return m.active&&(S.cat==='rec'?m.rec:m.cat===S.cat)});
   var tabs=[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['rec','แนะนำ']].map(function(c){return '<button class="cat '+c[0]+'" data-act="cat" data-v="'+c[0]+'" aria-pressed="'+(S.cat===c[0])+'">'+c[1]+'</button>'}).join('');
   var all=dayOrders(S.workDate),recent=all.slice(-5).reverse();
+  var mb=multiBy();
   var rhtml=recent.length?'<ul>'+recent.map(function(o){var lt=lineText(o);var n=all.indexOf(o)+1;
-    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(lt.sub?'<span class="sub">'+esc(lt.sub)+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
+    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+([lt.sub,byTxt(o,mb)].filter(Boolean).join(' · ')?'<span class="sub">'+esc([lt.sub,byTxt(o,mb)].filter(Boolean).join(' · '))+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
     '<div class="empty"><svg class="mascot" aria-hidden="true"><use href="#bun"/></svg><p>ยังไม่มีรายการของวันนี้</p></div>';
   return dayBar()+'<div class="rec-grid"><div>'+favBar()+'<div class="cats" role="group" aria-label="หมวดเมนู">'+tabs+'</div><div class="tiles">'+menu.map(tileHTML).join('')+'</div>'+
    '<section class="card recent"><h2>จดล่าสุด</h2>'+rhtml+'</section></div>'+
@@ -717,8 +721,9 @@ function viewToday(){
    '<div class="kpi k3"><span class="l">เงินโอน</span><b class="num">'+baht(A.pay.transfer)+'</b><span class="s">เงินสด '+baht(A.pay.cash)+'</span></div>'+
    '<div class="kpi k4"><span class="l">ขายดีวันนี้</span><b style="font-size:17px">'+(top?esc(MAP[top].name):'-')+'</b><span class="s">'+(top?A.item[top]+' แก้ว':'')+'</span></div></div>';
   var mm=S.mergeMode;
+  var mb=multiBy();
   var rows=L.map(function(o,i){var lt=lineText(o);var multi=billLines(o).length>1;
-    var sub=[multi?'บิล '+billNo(o):'',lt.sub,o.pay==='transfer'?'โอน':'',o.disc?'ลด '+o.disc:'',o.note,o.time].filter(Boolean).join(' · ');
+    var sub=[multi?'บิล '+billNo(o):'',lt.sub,o.pay==='transfer'?'โอน':'',o.disc?'ลด '+o.disc:'',o.note,o.time,byTxt(o,mb)].filter(Boolean).join(' · ');
     return '<li><span class="n num">'+(i+1)+'.</span><span class="tx">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</span><span class="pc">'+baht(o.price)+'</span>'+(mm?'<input type="checkbox" class="mck" data-act="mergetoggle" data-id="'+o.id+'"'+(S.mergeSel[o.bill]?' checked':'')+' aria-label="เลือกรายการนี้">':rowBtns(o))+'</li>'}).join('');
   rows=mm?rows.replace(/<li>/g,'<li class="mrg">'):rows;
   var body=L.length?'<ol>'+rows+'</ol>':'<div class="empty"><svg class="mascot lg" aria-hidden="true"><use href="#bun"/></svg><p>หน้านี้ยังว่างอยู่<br>ไปที่ "จดออร์เดอร์" เพื่อเริ่มจดนะ</p></div>';
@@ -831,6 +836,8 @@ function viewReports(){
   var extra='';
   if(A.costLines&&r.mode!=='day'){var pm=r.mode==='all'?A.monthP:A.dayP,pk=Object.keys(pm).sort();
     if(pk.length>1)extra+='<section class="card"><h2>'+(r.mode==='all'?'กำไรขั้นต้นรายเดือน':'กำไรขั้นต้นรายวันขาย')+'</h2>'+barsHTML(pk.map(function(k){return {l:r.mode==='all'?THM[+k.slice(5)-1]:String(pd(k).getDate()),v:Math.max(0,pm[k]),t:(r.mode==='all'?monthLabel(k):fmtDate(k))+' · '+baht(pm[k])}}),function(v){return baht(v)})+'<p class="note">นับเฉพาะรายการที่มีต้นทุน</p></section>'}
+  if(r.detail){var by={},bn=0;repList().forEach(function(o){var k=o.by||'(ไม่ระบุ)';var e=by[k]||(by[k]={cups:0,bills:{}});e.cups+=o.qty;e.bills[o.bill]=1;if(!by[k].c){by[k].c=1;bn++}});
+    if(bn>1)extra+='<section class="card"><h2>ผู้จดออร์เดอร์</h2>'+barsHTML(Object.keys(by).sort(function(a,b){return by[b].cups-by[a].cups}).map(function(k){return {l:k,v:by[k].cups,t:k+' · '+by[k].cups+' แก้ว · '+Object.keys(by[k].bills).length+' บิล'}}),fmtN)+'<p class="note">จำนวนแก้วที่แต่ละคนจดในช่วงที่เลือก ออร์เดอร์ที่จดก่อนเริ่มเก็บชื่อจะอยู่ใน "(ไม่ระบุ)"</p></section>'}
   var hk=Object.keys(A.hour).map(Number);
   if(r.mode!=='day'&&hk.length){var hlo=Math.min(9,Math.min.apply(null,hk)),hhi=Math.max(17,Math.max.apply(null,hk)),hrows=[];
     for(var hh=hlo;hh<=hhi;hh++)hrows.push({l:String(hh),v:A.hour[hh]||0,t:hh+':00 · '+(A.hour[hh]||0)+' แก้ว'});
@@ -968,7 +975,7 @@ document.addEventListener('click',function(e){
     var last=dayOrders(S.workDate).slice(-1)[0];
     var b=F.addBill&&last?last.bill:uuid();
     var time=S.backfill?(F.time||null):(S.workDate===todayStr()?hh:null);
-    var line={id:uuid(),ts:Date.now(),date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time};
+    var line={id:uuid(),ts:Date.now(),date:S.workDate,bill:b,item:F.item,temp:F.temp,sweet:F.sweet,addons:F.addons.slice(),qty:F.qty,cust:F.cust.trim(),note:F.note.trim(),pay:F.pay,disc:F.disc||0,price:priceNow,cost:costNow,time:time,by:signedIn()?(S.sync.session.username||''):''};
     S.orders.push(line);S.lastPay=F.pay;DB.putOrder(line);markOrder(line.id,'put');persist();
     toast('บันทึกแล้ว บิล '+billNo(line)+' · '+m.name+' ×'+F.qty);
     F=null;S.sheet=false;render();return}

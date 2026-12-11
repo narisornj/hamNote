@@ -74,8 +74,9 @@ function viewRecord(){
   var menu=S.menu.filter(function(m){return m.active&&(S.cat==='rec'?m.rec:m.cat===S.cat)});
   var tabs=[['coffee','Coffee'],['tea','Tea'],['non','Non-Coffee'],['bakery','Bakery'],['rec','แนะนำ']].map(function(c){return '<button class="cat '+c[0]+'" data-act="cat" data-v="'+c[0]+'" aria-pressed="'+(S.cat===c[0])+'">'+c[1]+'</button>'}).join('');
   var all=dayOrders(S.workDate),recent=all.slice(-5).reverse();
+  var mb=multiBy();
   var rhtml=recent.length?'<ul>'+recent.map(function(o){var lt=lineText(o);var n=all.indexOf(o)+1;
-    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(lt.sub?'<span class="sub">'+esc(lt.sub)+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
+    return '<li><span class="n num">'+n+'</span><span class="t">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+([lt.sub,byTxt(o,mb)].filter(Boolean).join(' · ')?'<span class="sub">'+esc([lt.sub,byTxt(o,mb)].filter(Boolean).join(' · '))+'</span>':'')+'</span><span class="num">'+baht(o.price)+'</span>'+rowBtns(o)+'</li>'}).join('')+'</ul>':
     '<div class="empty"><svg class="mascot" aria-hidden="true"><use href="#bun"/></svg><p>ยังไม่มีรายการของวันนี้</p></div>';
   return dayBar()+'<div class="rec-grid"><div>'+favBar()+'<div class="cats" role="group" aria-label="หมวดเมนู">'+tabs+'</div><div class="tiles">'+menu.map(tileHTML).join('')+'</div>'+
    '<section class="card recent"><h2>จดล่าสุด</h2>'+rhtml+'</section></div>'+
@@ -93,8 +94,9 @@ function viewToday(){
    '<div class="kpi k3"><span class="l">เงินโอน</span><b class="num">'+baht(A.pay.transfer)+'</b><span class="s">เงินสด '+baht(A.pay.cash)+'</span></div>'+
    '<div class="kpi k4"><span class="l">ขายดีวันนี้</span><b style="font-size:17px">'+(top?esc(MAP[top].name):'-')+'</b><span class="s">'+(top?A.item[top]+' แก้ว':'')+'</span></div></div>';
   var mm=S.mergeMode;
+  var mb=multiBy();
   var rows=L.map(function(o,i){var lt=lineText(o);var multi=billLines(o).length>1;
-    var sub=[multi?'บิล '+billNo(o):'',lt.sub,o.pay==='transfer'?'โอน':'',o.disc?'ลด '+o.disc:'',o.note,o.time].filter(Boolean).join(' · ');
+    var sub=[multi?'บิล '+billNo(o):'',lt.sub,o.pay==='transfer'?'โอน':'',o.disc?'ลด '+o.disc:'',o.note,o.time,byTxt(o,mb)].filter(Boolean).join(' · ');
     return '<li><span class="n num">'+(i+1)+'.</span><span class="tx">'+esc(lt.main)+(o.cust?'<span class="cust">'+esc(o.cust)+'</span>':'')+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</span><span class="pc">'+baht(o.price)+'</span>'+(mm?'<input type="checkbox" class="mck" data-act="mergetoggle" data-id="'+o.id+'"'+(S.mergeSel[o.bill]?' checked':'')+' aria-label="เลือกรายการนี้">':rowBtns(o))+'</li>'}).join('');
   rows=mm?rows.replace(/<li>/g,'<li class="mrg">'):rows;
   var body=L.length?'<ol>'+rows+'</ol>':'<div class="empty"><svg class="mascot lg" aria-hidden="true"><use href="#bun"/></svg><p>หน้านี้ยังว่างอยู่<br>ไปที่ "จดออร์เดอร์" เพื่อเริ่มจดนะ</p></div>';
@@ -207,6 +209,8 @@ function viewReports(){
   var extra='';
   if(A.costLines&&r.mode!=='day'){var pm=r.mode==='all'?A.monthP:A.dayP,pk=Object.keys(pm).sort();
     if(pk.length>1)extra+='<section class="card"><h2>'+(r.mode==='all'?'กำไรขั้นต้นรายเดือน':'กำไรขั้นต้นรายวันขาย')+'</h2>'+barsHTML(pk.map(function(k){return {l:r.mode==='all'?THM[+k.slice(5)-1]:String(pd(k).getDate()),v:Math.max(0,pm[k]),t:(r.mode==='all'?monthLabel(k):fmtDate(k))+' · '+baht(pm[k])}}),function(v){return baht(v)})+'<p class="note">นับเฉพาะรายการที่มีต้นทุน</p></section>'}
+  if(r.detail){var by={},bn=0;repList().forEach(function(o){var k=o.by||'(ไม่ระบุ)';var e=by[k]||(by[k]={cups:0,bills:{}});e.cups+=o.qty;e.bills[o.bill]=1;if(!by[k].c){by[k].c=1;bn++}});
+    if(bn>1)extra+='<section class="card"><h2>ผู้จดออร์เดอร์</h2>'+barsHTML(Object.keys(by).sort(function(a,b){return by[b].cups-by[a].cups}).map(function(k){return {l:k,v:by[k].cups,t:k+' · '+by[k].cups+' แก้ว · '+Object.keys(by[k].bills).length+' บิล'}}),fmtN)+'<p class="note">จำนวนแก้วที่แต่ละคนจดในช่วงที่เลือก ออร์เดอร์ที่จดก่อนเริ่มเก็บชื่อจะอยู่ใน "(ไม่ระบุ)"</p></section>'}
   var hk=Object.keys(A.hour).map(Number);
   if(r.mode!=='day'&&hk.length){var hlo=Math.min(9,Math.min.apply(null,hk)),hhi=Math.max(17,Math.max.apply(null,hk)),hrows=[];
     for(var hh=hlo;hh<=hhi;hh++)hrows.push({l:String(hh),v:A.hour[hh]||0,t:hh+':00 · '+(A.hour[hh]||0)+' แก้ว'});
