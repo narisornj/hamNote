@@ -220,6 +220,28 @@ test('the owner still gets editable fields and the add forms', async () => {
   assert.ok(app.$('[data-act=addmenu]') && app.$('[data-act=delmenu]') && app.$('[data-act=addhol]'));
 });
 
+test('signed out (sync is set up): menu, prices, add-ons and holidays are read-only; signing in as admin unlocks them', async () => {
+  const srv = fakeSupabase();
+  const app = await boot({ config: CONFIG, fetchImpl: srv.fetchImpl });
+  apps.push(app);
+  srv.seedMenu(await readKV(app.w, 'menu'));
+  srv.seedAddons(await readKV(app.w, 'addons'));
+  await app.tab('settings');
+  assert.match(app.$('#view').textContent, /ยังไม่ได้เข้าสู่ระบบ ดูเมนู/);
+  for (const tab of ['coffee', 'addon']) {
+    await app.click(`[data-act=mtab][data-v=${tab}]`);
+    const fields = app.$$('[data-in=mname],[data-in=mprice],[data-in=mcost],[data-in=mflag],[data-in=aname],[data-in=aprice],[data-in=acost],[data-in=aflag]');
+    assert.ok(fields.length > 0 && fields.every((f) => f.disabled), tab + ': all fields disabled');
+  }
+  assert.equal(app.$('[data-act=addmenu]') || app.$('[data-act=addaddon]') || app.$('[data-act=addhol]') || app.$('[data-act=delmenu]'), null);
+  assert.ok(app.$('#sync-user'), 'the sign-in form is still there');
+  await app.signIn();
+  await until(() => synced(app), 'signed in');
+  await app.tab('settings');
+  await app.click('[data-act=mtab][data-v=coffee]');
+  assert.ok(app.$('[data-in=mprice]') && !app.$('[data-in=mprice]').disabled, 'admin can edit');
+});
+
 // ---- who recorded an order ------------------------------------------------------------------
 test('orders remember who recorded them; the name shows only once two people have recorded', async () => {
   const { app, srv, menu } = await signedInAdmin();

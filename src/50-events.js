@@ -2,7 +2,7 @@
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),id=el.getAttribute('data-id');
-  if(isStaff()&&/^(addmenu|delmenu|addaddon|deladdon|addhol|delhol)$/.test(a)){toast('ผู้ช่วยแก้เมนูและวันหยุดไม่ได้ ให้แอดมินเป็นคนแก้');return}
+  if(isStaff()&&/^(addmenu|delmenu|addaddon|deladdon|addhol|delhol)$/.test(a)){toast(signedIn()?'ผู้ช่วยแก้เมนูและวันหยุดไม่ได้ ให้แอดมินเป็นคนแก้':'เข้าสู่ระบบด้วยบัญชีแอดมินก่อนจึงจะแก้ได้');return}
   if(a==='theme'){toggleTheme();return}
   if(a==='nav'){S.screen=v;S.sheet=false;if(v==='settings')loadUsers();
     if(v==='reports')fixRep();

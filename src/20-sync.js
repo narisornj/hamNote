@@ -10,7 +10,8 @@ function persistSync(){return {session:S.sync.session,role:S.sync.role,since:S.s
 function saveOutbox(){DB.write(function(os,kv){kv.put(S.outbox,'outbox');kv.put(persistSync(),'sync')})}
 function signedIn(){return SYNC_ON&&!!S.sync.session}
 // signed in as a helper (not the owner): the database only lets owners change menu, prices, add-ons and holidays
-function isStaff(){return signedIn()&&!!S.sync.role&&S.sync.role!=='admin'}
+// menu, prices, add-ons and holidays can be edited only by a signed-in admin (when sync is set up): helpers and signed-out visitors see them read-only
+function isStaff(){return SYNC_ON&&!(signedIn()&&S.sync.role==='admin')}
 function markOrder(id,k){if(!SYNC_ON)return;delete S.sync.bad['orders:'+id];S.outbox.orders[id]={k:k,n:stamp()};saveOutbox();scheduleSync(1500)}
 function markDay(date){if(!SYNC_ON)return;S.outbox.days[date]=stamp();saveOutbox();scheduleSync(1500)}
 // menu/add-on/holiday edits are queued per item (kind: 'menu' | 'addons' | 'hol'), so two devices editing different items never overwrite each other
