@@ -361,3 +361,14 @@ select.txt{font:inherit;color:inherit}
 .mergebar .chips{display:flex;flex-wrap:wrap;gap:10px}
 .mergebar .mrow2{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
 .mergebar .mrow2 span{flex:1 1 150px;font-weight:600}
+
+/* menu rows: name + prices + cost on one line, flags/category/delete on the line below (like add-ons) */
+.mrow{grid-template-columns:minmax(0,1fr) 84px 84px 84px}
+.mrow.bk{grid-template-columns:minmax(0,1fr) 84px 84px}
+.mrow .nm{grid-column:auto}
+.mrow .flags{grid-column:1 / -1;justify-content:flex-start;gap:10px}
+@media(max-width:700px){
+  .mrow,.mrow.bk{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mrow.bk{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mrow .nm{grid-column:1 / -1}
+}
