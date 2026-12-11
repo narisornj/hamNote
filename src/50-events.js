@@ -58,7 +58,10 @@ document.addEventListener('click',function(e){
     var txt='Hampresso '+fmtDate(S.workDate)+'\nรวม '+A.cups+' แก้ว '+baht(A.rev)+' (โอน '+baht(A.pay.transfer)+')\n'+L.map(function(o,i){return (i+1)+'. '+lineText(o).plain}).join('\n');
     try{navigator.clipboard.writeText(txt).then(function(){toast('คัดลอกสรุปแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
     return}
-  if(a==='repmode'){S.rep.mode=v;S.rep.key='';fixRep();render();return}
+  if(a==='repstep'){if(v){S.rep.key=v;render()}return}
+  if(a==='repyear'){S.rep.vy=+v;render();return}
+  if(a==='repmonth'){S.rep.key=v;S.rep.vy=+v.slice(0,4);render();return}
+  if(a==='repmode'){S.rep.mode=v;S.rep.key='';S.rep.vy=null;fixRep();render();return}
   if(a==='mergemode'){S.mergeMode=!S.mergeMode;S.mergeSel={};S.mergeDate=S.workDate;render();return}
   if(a==='mergetoggle'){var mo=S.orders.filter(function(o){return o.id===id})[0];
     if(mo){if(S.mergeSel[mo.bill])delete S.mergeSel[mo.bill];else S.mergeSel[mo.bill]=true;render()}return}
@@ -152,7 +155,7 @@ document.addEventListener('change',function(e){
     fr.readAsText(file);return}
   if(!k)return;
   if(k==='datepick'&&el.value){setDay(el.value)}
-  else if(k==='repkey'){S.rep.key=el.value;render()}
+  else if(k==='repkey'){if(el.value){S.rep.key=el.value;fixRep();render()}}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
   else if(k==='aname'){if(!el.value.trim()){el.value=AMAP[el.getAttribute('data-id')].name}}
   else if(k==='aflag'){AMAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('addons',el.getAttribute('data-id'));render()}

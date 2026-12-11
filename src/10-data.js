@@ -136,6 +136,6 @@ function pickDefaultDay(){
   return t;
 }
 function fixRep(){var o=repOptions(),r=S.rep;
-  if(r.mode==='day'&&o.days.indexOf(r.key)<0)r.key=o.days[o.days.length-1]||'';
-  if(r.mode==='week'&&o.weeks.indexOf(r.key)<0)r.key=o.weeks[o.weeks.length-1]||'';
-  if(r.mode==='month'&&o.months.indexOf(r.key)<0)r.key=o.months[o.months.length-1]||''}
+  if(r.mode==='day'&&!/^\d{4}-\d{2}-\d{2}$/.test(r.key||''))r.key=o.days[o.days.length-1]||'';   // any calendar date is allowed (a day with no sales just shows empty)
+  if(r.mode==='week')r.key=/^\d{4}-\d{2}-\d{2}$/.test(r.key||'')?weekKey(r.key):(o.weeks[o.weeks.length-1]||'');   // any date -> its Monday
+  if(r.mode==='month'&&!/^\d{4}-\d{2}$/.test(r.key||''))r.key=o.months[o.months.length-1]||''}

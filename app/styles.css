@@ -382,3 +382,18 @@ select.txt{font:inherit;color:inherit}
 .avopt img{width:56px;height:56px;object-fit:contain;display:block}
 .avopt[aria-pressed=true]{border-color:var(--teal,#5bb5a2);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal,#5bb5a2) 35%,transparent)}
 .avo .btn{min-height:30px;padding:0 10px;font-size:12px}
+
+.daypick{display:flex;align-items:center;gap:6px}
+.daypick .btn{min-height:46px;min-width:42px;padding:0 12px;font-size:20px;line-height:1}
+.daypick input.sel{min-width:0}
+
+.daylbl{font-weight:600;font-size:13.5px;margin-left:4px;white-space:nowrap}
+.monthpick{margin:0 14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+.yrbar{display:flex;align-items:center;justify-content:center;gap:14px}
+.yrbar b{font-family:var(--font-display);font-size:20px;min-width:64px;text-align:center}
+.yrbar .btn{min-height:40px;min-width:40px;padding:0 12px;font-size:20px;line-height:1}
+.mchips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.mchips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mchip{border:2px solid var(--line-strong);background:var(--surface2);color:inherit;border-radius:12px;min-height:42px;font:inherit;font-weight:600;cursor:pointer}
+.mchip[aria-pressed=true]{background:var(--tomato,#d6604f);border-color:var(--tomato,#d6604f);color:#fff}
+.mchip:disabled{opacity:.35;cursor:default}

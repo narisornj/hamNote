@@ -202,9 +202,9 @@ function pickDefaultDay(){
   return t;
 }
 function fixRep(){var o=repOptions(),r=S.rep;
-  if(r.mode==='day'&&o.days.indexOf(r.key)<0)r.key=o.days[o.days.length-1]||'';
-  if(r.mode==='week'&&o.weeks.indexOf(r.key)<0)r.key=o.weeks[o.weeks.length-1]||'';
-  if(r.mode==='month'&&o.months.indexOf(r.key)<0)r.key=o.months[o.months.length-1]||''}
+  if(r.mode==='day'&&!/^\d{4}-\d{2}-\d{2}$/.test(r.key||''))r.key=o.days[o.days.length-1]||'';   // any calendar date is allowed (a day with no sales just shows empty)
+  if(r.mode==='week')r.key=/^\d{4}-\d{2}-\d{2}$/.test(r.key||'')?weekKey(r.key):(o.weeks[o.weeks.length-1]||'');   // any date -> its Monday
+  if(r.mode==='month'&&!/^\d{4}-\d{2}$/.test(r.key||''))r.key=o.months[o.months.length-1]||''}
 /* ---------- ซิงค์กับ Supabase (REST ตรง ๆ ไม่ใช้ไลบรารี) ใช้แบบออฟไลน์ก่อน: จดในเครื่องเสมอ แล้วส่งขึ้นเมื่อมีเน็ต ---------- */
 var CFG=window.HAMPRESSO_CONFIG||{};
 var SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey),SEQ=0,refreshing=null;
@@ -583,9 +583,9 @@ function repList(){var r=S.rep;
 function repOptions(){var a=agg(S.orders),days=Object.keys(a.day).sort(),w={};days.forEach(function(d){w[weekKey(d)]=1});
   return {days:days,weeks:Object.keys(w).sort(),months:Object.keys(a.month).sort()}}
 function repPrevList(){var r=S.rep,o=repOptions();
-  if(r.mode==='day'){var i=o.days.indexOf(r.key);return i>0?S.orders.filter(function(x){return x.date===o.days[i-1]}):null}
-  if(r.mode==='week'){var w=o.weeks.indexOf(r.key);return w>0?S.orders.filter(function(x){return weekKey(x.date)===o.weeks[w-1]}):null}
-  if(r.mode==='month'){var j=o.months.indexOf(r.key);return j>0?S.orders.filter(function(x){return x.date.slice(0,7)===o.months[j-1]}):null}
+  if(r.mode==='day'){var pd1=o.days.filter(function(d){return d<r.key}).pop();return pd1?S.orders.filter(function(x){return x.date===pd1}):null}
+  if(r.mode==='week'){var pw=o.weeks.filter(function(d){return d<r.key}).pop();return pw?S.orders.filter(function(x){return weekKey(x.date)===pw}):null}
+  if(r.mode==='month'){var pm=o.months.filter(function(d){return d<r.key}).pop();return pm?S.orders.filter(function(x){return x.date.slice(0,7)===pm}):null}
   return null}
 
 /* ---------- chart helpers ---------- */
@@ -738,12 +738,25 @@ function delta(cur,prev){
 function viewReports(){
   var o=repOptions(),r=S.rep;
   var keyOpts=r.mode==='day'?o.days.slice().reverse().map(function(d){return [d,fmtDate(d)]}):r.mode==='week'?o.weeks.slice().reverse().map(function(w){return [w,weekLabel(w)]}):r.mode==='month'?o.months.slice().reverse().map(function(m){return [m,monthLabel(m)]}):[];
-  var sel=keyOpts.length?'<select class="sel" id="repkey" data-in="repkey" aria-label="เลือกช่วงเวลา">'+keyOpts.map(function(k){return '<option value="'+k[0]+'"'+(k[0]===r.key?' selected':'')+'>'+esc(k[1])+'</option>'}).join('')+'</select>':'';
+  // day / week: a calendar plus arrows that jump to the previous / next period that has sales
+  var sel='',monthRow='';
+  if((r.mode==='day'||r.mode==='week')&&o.days.length){
+    var keys=r.mode==='day'?o.days:o.weeks,pv=keys.filter(function(d){return d<r.key}).pop(),nx=keys.filter(function(d){return d>r.key})[0],wk=r.mode==='week';
+    sel='<div class="daypick"><button class="btn ghost small" data-act="repstep" data-v="'+(pv||'')+'"'+(pv?'':' disabled')+' aria-label="'+(wk?'สัปดาห์':'วัน')+'ที่มียอดขายก่อนหน้า">‹</button>'+
+      '<input type="date" class="sel" id="repkey" data-in="repkey" aria-label="เลือกวันที่'+(wk?' (ระบบแสดงทั้งสัปดาห์ของวันนั้น)':'')+'" value="'+esc(r.key)+'" min="'+(wk?o.weeks[0]:o.days[0])+'" max="'+o.days[o.days.length-1]+'">'+
+      '<button class="btn ghost small" data-act="repstep" data-v="'+(nx||'')+'"'+(nx?'':' disabled')+' aria-label="'+(wk?'สัปดาห์':'วัน')+'ที่มียอดขายถัดไป">›</button>'+(wk&&r.key?'<span class="daylbl">'+esc(weekLabel(r.key))+'</span>':'')+'</div>'}
+  // month: year arrows and 12 month buttons (months with no sales are greyed out)
+  if(r.mode==='month'&&o.months.length){
+    var yrs=o.months.map(function(m){return +m.slice(0,4)}),y0=Math.min.apply(null,yrs),y1=Math.max.apply(null,yrs),vy=S.rep.vy||+r.key.slice(0,4);
+    vy=Math.min(Math.max(vy,y0),y1);
+    monthRow='<div class="monthpick"><div class="yrbar"><button class="btn ghost small" data-act="repyear" data-v="'+(vy-1)+'"'+(vy>y0?'':' disabled')+' aria-label="ปีก่อนหน้า">‹</button><b>'+(vy+543)+'</b><button class="btn ghost small" data-act="repyear" data-v="'+(vy+1)+'"'+(vy<y1?'':' disabled')+' aria-label="ปีถัดไป">›</button></div>'+
+      '<div class="mchips">'+THM.map(function(n,i){var m=vy+'-'+(i<9?'0':'')+(i+1),has=o.months.indexOf(m)>=0;
+        return '<button class="mchip" data-act="repmonth" data-v="'+m+'" aria-pressed="'+(r.key===m)+'"'+(has?'':' disabled')+'>'+n+'</button>'}).join('')+'</div></div>'}
   var A=agg(repList()),P=repPrevList(),PA=P?agg(P):null;
   var ndays=Object.keys(A.day).length,nbills=Object.keys(A.bills).length;
   var modes='<div class="modes" role="group" aria-label="ช่วงเวลา">'+[['day','รายวัน'],['week','รายสัปดาห์'],['month','รายเดือน'],['all','ทั้งหมด']].map(function(m){return '<button data-act="repmode" data-v="'+m[0]+'" aria-pressed="'+(r.mode===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
   var depth='<div class="modes" role="group" aria-label="ระดับรายละเอียด">'+[[false,'สรุปสั้น'],[true,'ดูละเอียด']].map(function(m){return '<button data-act="repdetail" data-v="'+m[0]+'" aria-pressed="'+(r.detail===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
-  var bar='<div class="repbar">'+modes+sel+depth+(A.lines?'<button class="btn ghost small" data-act="repcopy">คัดลอกสรุป</button>':'')+'</div>';
+  var bar='<div class="repbar">'+modes+sel+depth+(A.lines?'<button class="btn ghost small" data-act="repcopy">คัดลอกสรุป</button>':'')+'</div>'+monthRow;
   if(!A.lines)return bar+'<div class="card empty"><svg class="mascot lg"><use href="#bun"/></svg><p>ยังไม่มีข้อมูลในช่วงนี้</p>'+(S.orders.length?'':'<button class="btn ghost small" data-act="loaddemo">ลองดูด้วยข้อมูลตัวอย่าง</button>')+'</div>';
 
   var profit=A.revC-A.cost;
@@ -966,7 +979,10 @@ document.addEventListener('click',function(e){
     var txt='Hampresso '+fmtDate(S.workDate)+'\nรวม '+A.cups+' แก้ว '+baht(A.rev)+' (โอน '+baht(A.pay.transfer)+')\n'+L.map(function(o,i){return (i+1)+'. '+lineText(o).plain}).join('\n');
     try{navigator.clipboard.writeText(txt).then(function(){toast('คัดลอกสรุปแล้ว')},function(){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')})}catch(err){toast('คัดลอกไม่ได้ ลองเลือกข้อความเอง')}
     return}
-  if(a==='repmode'){S.rep.mode=v;S.rep.key='';fixRep();render();return}
+  if(a==='repstep'){if(v){S.rep.key=v;render()}return}
+  if(a==='repyear'){S.rep.vy=+v;render();return}
+  if(a==='repmonth'){S.rep.key=v;S.rep.vy=+v.slice(0,4);render();return}
+  if(a==='repmode'){S.rep.mode=v;S.rep.key='';S.rep.vy=null;fixRep();render();return}
   if(a==='mergemode'){S.mergeMode=!S.mergeMode;S.mergeSel={};S.mergeDate=S.workDate;render();return}
   if(a==='mergetoggle'){var mo=S.orders.filter(function(o){return o.id===id})[0];
     if(mo){if(S.mergeSel[mo.bill])delete S.mergeSel[mo.bill];else S.mergeSel[mo.bill]=true;render()}return}
@@ -1060,7 +1076,7 @@ document.addEventListener('change',function(e){
     fr.readAsText(file);return}
   if(!k)return;
   if(k==='datepick'&&el.value){setDay(el.value)}
-  else if(k==='repkey'){S.rep.key=el.value;render()}
+  else if(k==='repkey'){if(el.value){S.rep.key=el.value;fixRep();render()}}
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
   else if(k==='aname'){if(!el.value.trim()){el.value=AMAP[el.getAttribute('data-id')].name}}
   else if(k==='aflag'){AMAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('addons',el.getAttribute('data-id'));render()}

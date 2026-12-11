@@ -32,9 +32,9 @@ function repList(){var r=S.rep;
 function repOptions(){var a=agg(S.orders),days=Object.keys(a.day).sort(),w={};days.forEach(function(d){w[weekKey(d)]=1});
   return {days:days,weeks:Object.keys(w).sort(),months:Object.keys(a.month).sort()}}
 function repPrevList(){var r=S.rep,o=repOptions();
-  if(r.mode==='day'){var i=o.days.indexOf(r.key);return i>0?S.orders.filter(function(x){return x.date===o.days[i-1]}):null}
-  if(r.mode==='week'){var w=o.weeks.indexOf(r.key);return w>0?S.orders.filter(function(x){return weekKey(x.date)===o.weeks[w-1]}):null}
-  if(r.mode==='month'){var j=o.months.indexOf(r.key);return j>0?S.orders.filter(function(x){return x.date.slice(0,7)===o.months[j-1]}):null}
+  if(r.mode==='day'){var pd1=o.days.filter(function(d){return d<r.key}).pop();return pd1?S.orders.filter(function(x){return x.date===pd1}):null}
+  if(r.mode==='week'){var pw=o.weeks.filter(function(d){return d<r.key}).pop();return pw?S.orders.filter(function(x){return weekKey(x.date)===pw}):null}
+  if(r.mode==='month'){var pm=o.months.filter(function(d){return d<r.key}).pop();return pm?S.orders.filter(function(x){return x.date.slice(0,7)===pm}):null}
   return null}
 
 /* ---------- chart helpers ---------- */
