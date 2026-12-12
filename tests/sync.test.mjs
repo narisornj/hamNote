@@ -242,6 +242,33 @@ test('signed out (sync is set up): menu, prices, add-ons and holidays are read-o
   assert.ok(app.$('[data-in=mprice]') && !app.$('[data-in=mprice]').disabled, 'admin can edit');
 });
 
+test('renaming a customer updates all their orders, syncs them, and asks before merging into an existing name', async () => {
+  const { app, srv, menu } = await signedInAdmin();
+  const order = async (cust) => { await app.tab('record'); await app.cat('coffee'); await app.pick(coffee(menu)[0].name); await app.setValue('#cust', cust); await app.save(); };
+  await order('หมอกุ้ง'); await order('หมอกุ้ง'); await order('พี่จอย');
+  await until(() => srv.tables.orders.size === 3, 'three orders on the server');
+  const names = () => [...srv.tables.orders.values()].map((r) => r.customer).sort();
+
+  await app.tab('record');
+  await app.click('[data-act=custmode]');
+  await app.click('[data-act=custedit][data-v="หมอกุ้ง"]');
+  assert.match(app.$('.custedit').textContent, /2 รายการ/);
+  await app.setValue('#custnew', 'คุณกุ้ง');
+  await app.click('[data-act=custsave]');
+  await until(() => names().join() === ['คุณกุ้ง', 'คุณกุ้ง', 'พี่จอย'].sort().join(), 'rename reached the server');
+
+  // the new name is already taken -> needs a second click to merge
+  await app.click('[data-act=custedit][data-v="พี่จอย"]');
+  await app.setValue('#custnew', 'คุณกุ้ง');
+  await app.click('[data-act=custsave]');
+  assert.ok(app.$('#custask'), 'asks before merging');
+  assert.equal(names().filter((n) => n === 'พี่จอย').length, 1, 'nothing changed yet');
+  await app.click('[data-act=custsave]');
+  await until(() => names().every((n) => n === 'คุณกุ้ง'), 'merged on the server');
+  await app.click('[data-act=custmode]');
+  assert.ok(app.$$('[data-act=favstart]').every((b) => b.dataset.v !== 'หมอกุ้ง' && b.dataset.v !== 'พี่จอย'), 'old names are gone from the regulars');
+});
+
 // ---- who recorded an order ------------------------------------------------------------------
 test('orders remember who recorded them; the name shows only once two people have recorded', async () => {
   const { app, srv, menu } = await signedInAdmin();

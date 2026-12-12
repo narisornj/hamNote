@@ -403,3 +403,12 @@ select.txt{font:inherit;color:inherit}
 .modes{max-width:100%}
 .modes button{min-width:0;flex:0 1 auto}
 @media(max-width:480px){.modes button{padding:7px 10px}}
+
+.favhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.favhead h2{margin:0}
+.favhead .btn{min-height:34px;padding:2px 14px;white-space:nowrap}
+.favbar .chip.cu.on{border-color:var(--teal,#5bb5a2);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal,#5bb5a2) 30%,transparent)}
+.custedit{margin-top:12px;padding-top:12px;border-top:1.5px dashed var(--line);display:flex;flex-direction:column;gap:8px}
+.custedit label{font-weight:600}
+.custedit .mrow2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.custedit .mrow2 .txt{flex:1 1 180px;min-width:0}

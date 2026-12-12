@@ -20,6 +20,16 @@ document.addEventListener('click',function(e){
       if(isBk(MAP[id])){F.addons=[];F.sweet='normal'}
       F.disc=ef.disc;F.time=ef.time;F.editId=ef.editId;F.orig=ef.orig;F.origKey=ef.origKey;S.sheet=true;render();return}
     F=newForm(id);S.sheet=true;render();return}
+  if(a==='custmode'){S.custMode=!S.custMode;S.custEdit=null;render();return}
+  if(a==='custedit'){S.custEdit={from:v,val:v,ask:false};render();setTimeout(function(){var i=document.getElementById('custnew');if(i){i.focus();i.select()}},30);return}
+  if(a==='custcancel'){S.custEdit=null;render();return}
+  if(a==='custsave'){var ce=S.custEdit;if(!ce)return;var nv=(ce.val||'').trim();
+    if(!nv){toast('ใส่ชื่อใหม่ก่อนนะ');return}
+    if(nv===ce.from){S.custEdit=null;render();return}
+    var taken=S.orders.some(function(o){return o.cust&&o.cust!==ce.from&&o.cust.toLowerCase()===nv.toLowerCase()});
+    if(taken&&!ce.ask){ce.ask=true;render();return}
+    var cn=renameCustomer(ce.from,nv);if(F&&F.cust===ce.from)F.cust=nv;
+    S.custEdit=null;render();toast('แก้ชื่อเป็น '+nv+' แล้ว ('+cn+' รายการ)');return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
   if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===id})[0];
@@ -139,6 +149,7 @@ document.addEventListener('input',function(e){
   else if(k==='cust'&&F){F.cust=el.value}
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
+  else if(k==='custnew'&&S.custEdit){S.custEdit.val=el.value;if(S.custEdit.ask){S.custEdit.ask=false;var ak=document.getElementById('custask');if(ak)ak.remove();var sb=document.querySelector('[data-act=custsave]');if(sb)sb.textContent='บันทึกชื่อ'}}
   else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',m.id)}
   else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged('menu',el.getAttribute('data-id'))}}
   else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',el.getAttribute('data-id'))}

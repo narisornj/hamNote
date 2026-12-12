@@ -66,9 +66,16 @@ function rowBtns(o){
    '<button class="delbtn" data-act="del" data-id="'+o.id+'" aria-label="ลบรายการ">'+ic('trash')+'</button>';
 }
 function favBar(){
-  var names=recentRegulars().slice(0,6);if(!names.length)return '';
-  return '<section class="card favbar"><h2>ลูกค้าประจำ แตะเพื่อจดเมนูโปรด</h2><div class="chips">'+names.map(function(n){var f=favOf(n);
-    return '<button class="chip cu" data-act="favstart" data-v="'+esc(n)+'"'+(f?'':' disabled')+'><b>'+esc(n)+'</b>'+(f?'<small>'+esc(favText(f))+'</small>':'')+'</button>'}).join('')+'</div></section>';
+  var cm=S.custMode,ce=S.custEdit,names=cm?recentRegulars(true).slice(0,60):recentRegulars().slice(0,6);if(!names.length)return '';
+  var head='<div class="favhead"><h2>'+(cm?'แก้ชื่อลูกค้า แตะชื่อที่ต้องการแก้':'ลูกค้าประจำ แตะเพื่อจดเมนูโปรด')+'</h2><button class="btn ghost small" data-act="custmode">'+(cm?'เสร็จ':'✎ แก้ชื่อ')+'</button></div>';
+  var chips=names.map(function(n){var f=favOf(n);
+    if(cm)return '<button class="chip cu'+(ce&&ce.from===n?' on':'')+'" data-act="custedit" data-v="'+esc(n)+'"><b>'+esc(n)+'</b><small>✎ '+custCount(n)+' รายการ</small></button>';
+    return '<button class="chip cu" data-act="favstart" data-v="'+esc(n)+'"'+(f?'':' disabled')+'><b>'+esc(n)+'</b>'+(f?'<small>'+esc(favText(f))+'</small>':'')+'</button>'}).join('');
+  var ed='';
+  if(cm&&ce)ed='<div class="custedit"><label for="custnew">ชื่อใหม่ของ “'+esc(ce.from)+'” (แก้ในออร์เดอร์ '+custCount(ce.from)+' รายการ)</label><div class="mrow2"><input class="txt" id="custnew" data-in="custnew" maxlength="40" value="'+esc(ce.val)+'" autocomplete="off">'+
+    '<button class="btn small" data-act="custsave">'+(ce.ask?'ยืนยันรวมชื่อ':'บันทึกชื่อ')+'</button><button class="btn ghost small" data-act="custcancel">ยกเลิก</button></div>'+
+    (ce.ask?'<p class="note" id="custask">มีลูกค้าชื่อนี้อยู่แล้ว กด "ยืนยันรวมชื่อ" เพื่อรวมประวัติเข้าด้วยกัน</p>':'')+'</div>';
+  return '<section class="card favbar">'+head+'<div class="chips">'+chips+'</div>'+ed+'</section>';
 }
 function viewRecord(){
   var menu=S.menu.filter(function(m){return m.active&&(S.cat==='rec'?m.rec:m.cat===S.cat)});
@@ -274,6 +281,7 @@ function viewSettings(){
 }
 
 function render(){
+  if(S.screen!=='record'){S.custMode=false;S.custEdit=null}
   if(S.mergeMode&&(S.screen!=='today'||S.mergeDate!==S.workDate)){S.mergeMode=false;S.mergeSel={}}
   renderNav();renderBubble();
   var b=document.getElementById('demobadge');if(b)b.hidden=!hasDemo();

@@ -539,11 +539,18 @@ function regulars(){
   var c={};S.orders.forEach(function(o){if(o.cust)c[o.cust]=(c[o.cust]||0)+o.qty});
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]});
 }
-function recentRegulars(){
+function recentRegulars(all){
   var latest=S.orders.length?S.orders.reduce(function(m,o){return o.date>m?o.date:m},'0'):todayStr();
-  var c={};S.orders.forEach(function(o){if(o.cust&&daysDiff(o.date,latest)<=35)c[o.cust]=(c[o.cust]||0)+o.qty});
+  var c={};S.orders.forEach(function(o){if(o.cust&&(all||daysDiff(o.date,latest)<=35))c[o.cust]=(c[o.cust]||0)+o.qty});
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]});
 }
+// rename a customer everywhere: every order with that name gets the new one and is queued to sync
+function renameCustomer(from,to){var n=0;
+  S.orders.forEach(function(o){if((o.cust||'')===from){o.cust=to;DB.putOrder(o);n++;
+    if(SYNC_ON&&!o.demo){delete S.sync.bad['orders:'+o.id];S.outbox.orders[o.id]={k:'put',n:stamp()}}}});
+  if(SYNC_ON&&n){saveOutbox();scheduleSync(1500)}
+  return n}
+function custCount(name){return S.orders.filter(function(o){return o.cust===name}).length}
 function favOf(name){
   var c={},best=null;
   S.orders.forEach(function(o){var m=MAP[o.item];if(o.cust!==name||!m||!m.active||m[o.temp]==null)return;
@@ -694,9 +701,16 @@ function rowBtns(o){
    '<button class="delbtn" data-act="del" data-id="'+o.id+'" aria-label="ลบรายการ">'+ic('trash')+'</button>';
 }
 function favBar(){
-  var names=recentRegulars().slice(0,6);if(!names.length)return '';
-  return '<section class="card favbar"><h2>ลูกค้าประจำ แตะเพื่อจดเมนูโปรด</h2><div class="chips">'+names.map(function(n){var f=favOf(n);
-    return '<button class="chip cu" data-act="favstart" data-v="'+esc(n)+'"'+(f?'':' disabled')+'><b>'+esc(n)+'</b>'+(f?'<small>'+esc(favText(f))+'</small>':'')+'</button>'}).join('')+'</div></section>';
+  var cm=S.custMode,ce=S.custEdit,names=cm?recentRegulars(true).slice(0,60):recentRegulars().slice(0,6);if(!names.length)return '';
+  var head='<div class="favhead"><h2>'+(cm?'แก้ชื่อลูกค้า แตะชื่อที่ต้องการแก้':'ลูกค้าประจำ แตะเพื่อจดเมนูโปรด')+'</h2><button class="btn ghost small" data-act="custmode">'+(cm?'เสร็จ':'✎ แก้ชื่อ')+'</button></div>';
+  var chips=names.map(function(n){var f=favOf(n);
+    if(cm)return '<button class="chip cu'+(ce&&ce.from===n?' on':'')+'" data-act="custedit" data-v="'+esc(n)+'"><b>'+esc(n)+'</b><small>✎ '+custCount(n)+' รายการ</small></button>';
+    return '<button class="chip cu" data-act="favstart" data-v="'+esc(n)+'"'+(f?'':' disabled')+'><b>'+esc(n)+'</b>'+(f?'<small>'+esc(favText(f))+'</small>':'')+'</button>'}).join('');
+  var ed='';
+  if(cm&&ce)ed='<div class="custedit"><label for="custnew">ชื่อใหม่ของ “'+esc(ce.from)+'” (แก้ในออร์เดอร์ '+custCount(ce.from)+' รายการ)</label><div class="mrow2"><input class="txt" id="custnew" data-in="custnew" maxlength="40" value="'+esc(ce.val)+'" autocomplete="off">'+
+    '<button class="btn small" data-act="custsave">'+(ce.ask?'ยืนยันรวมชื่อ':'บันทึกชื่อ')+'</button><button class="btn ghost small" data-act="custcancel">ยกเลิก</button></div>'+
+    (ce.ask?'<p class="note" id="custask">มีลูกค้าชื่อนี้อยู่แล้ว กด "ยืนยันรวมชื่อ" เพื่อรวมประวัติเข้าด้วยกัน</p>':'')+'</div>';
+  return '<section class="card favbar">'+head+'<div class="chips">'+chips+'</div>'+ed+'</section>';
 }
 function viewRecord(){
   var menu=S.menu.filter(function(m){return m.active&&(S.cat==='rec'?m.rec:m.cat===S.cat)});
@@ -902,6 +916,7 @@ function viewSettings(){
 }
 
 function render(){
+  if(S.screen!=='record'){S.custMode=false;S.custEdit=null}
   if(S.mergeMode&&(S.screen!=='today'||S.mergeDate!==S.workDate)){S.mergeMode=false;S.mergeSel={}}
   renderNav();renderBubble();
   var b=document.getElementById('demobadge');if(b)b.hidden=!hasDemo();
@@ -949,6 +964,16 @@ document.addEventListener('click',function(e){
       if(isBk(MAP[id])){F.addons=[];F.sweet='normal'}
       F.disc=ef.disc;F.time=ef.time;F.editId=ef.editId;F.orig=ef.orig;F.origKey=ef.origKey;S.sheet=true;render();return}
     F=newForm(id);S.sheet=true;render();return}
+  if(a==='custmode'){S.custMode=!S.custMode;S.custEdit=null;render();return}
+  if(a==='custedit'){S.custEdit={from:v,val:v,ask:false};render();setTimeout(function(){var i=document.getElementById('custnew');if(i){i.focus();i.select()}},30);return}
+  if(a==='custcancel'){S.custEdit=null;render();return}
+  if(a==='custsave'){var ce=S.custEdit;if(!ce)return;var nv=(ce.val||'').trim();
+    if(!nv){toast('ใส่ชื่อใหม่ก่อนนะ');return}
+    if(nv===ce.from){S.custEdit=null;render();return}
+    var taken=S.orders.some(function(o){return o.cust&&o.cust!==ce.from&&o.cust.toLowerCase()===nv.toLowerCase()});
+    if(taken&&!ce.ask){ce.ask=true;render();return}
+    var cn=renameCustomer(ce.from,nv);if(F&&F.cust===ce.from)F.cust=nv;
+    S.custEdit=null;render();toast('แก้ชื่อเป็น '+nv+' แล้ว ('+cn+' รายการ)');return}
   if(a==='favstart'){var fv=favOf(v);if(fv){F=newForm(fv.item,{temp:fv.temp,sweet:fv.sweet,addons:fv.addons,cust:v});S.sheet=true;render()}return}
   if(a==='usefav'){var f2=favOf(F.cust);if(f2){F.item=f2.item;F.temp=f2.temp;F.sweet=f2.sweet;F.addons=f2.addons;render()}return}
   if(a==='edit'){var eo=S.orders.filter(function(o){return o.id===id})[0];
@@ -1068,6 +1093,7 @@ document.addEventListener('input',function(e){
   else if(k==='cust'&&F){F.cust=el.value}
   else if(k==='note'&&F){F.note=el.value}
   else if(k==='ftime'&&F){F.time=el.value}
+  else if(k==='custnew'&&S.custEdit){S.custEdit.val=el.value;if(S.custEdit.ask){S.custEdit.ask=false;var ak=document.getElementById('custask');if(ak)ak.remove();var sb=document.querySelector('[data-act=custsave]');if(sb)sb.textContent='บันทึกชื่อ'}}
   else if(k==='mprice'){var m=MAP[el.getAttribute('data-id')];m[el.getAttribute('data-f')]=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',m.id)}
   else if(k==='mname'){var nv=el.value.trim();if(nv){MAP[el.getAttribute('data-id')].name=nv;cfgChanged('menu',el.getAttribute('data-id'))}}
   else if(k==='mcost'){MAP[el.getAttribute('data-id')].cost=el.value===''?null:Math.max(0,Number(el.value));cfgChanged('menu',el.getAttribute('data-id'))}

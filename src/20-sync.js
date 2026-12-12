@@ -332,11 +332,18 @@ function regulars(){
   var c={};S.orders.forEach(function(o){if(o.cust)c[o.cust]=(c[o.cust]||0)+o.qty});
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]});
 }
-function recentRegulars(){
+function recentRegulars(all){
   var latest=S.orders.length?S.orders.reduce(function(m,o){return o.date>m?o.date:m},'0'):todayStr();
-  var c={};S.orders.forEach(function(o){if(o.cust&&daysDiff(o.date,latest)<=35)c[o.cust]=(c[o.cust]||0)+o.qty});
+  var c={};S.orders.forEach(function(o){if(o.cust&&(all||daysDiff(o.date,latest)<=35))c[o.cust]=(c[o.cust]||0)+o.qty});
   return Object.keys(c).sort(function(a,b){return c[b]-c[a]});
 }
+// rename a customer everywhere: every order with that name gets the new one and is queued to sync
+function renameCustomer(from,to){var n=0;
+  S.orders.forEach(function(o){if((o.cust||'')===from){o.cust=to;DB.putOrder(o);n++;
+    if(SYNC_ON&&!o.demo){delete S.sync.bad['orders:'+o.id];S.outbox.orders[o.id]={k:'put',n:stamp()}}}});
+  if(SYNC_ON&&n){saveOutbox();scheduleSync(1500)}
+  return n}
+function custCount(name){return S.orders.filter(function(o){return o.cust===name}).length}
 function favOf(name){
   var c={},best=null;
   S.orders.forEach(function(o){var m=MAP[o.item];if(o.cust!==name||!m||!m.active||m[o.temp]==null)return;
