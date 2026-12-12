@@ -18,6 +18,28 @@ test('adding an order lists it and counts the cup', async () => {
   assert.match(app.rowText(0), /Americano/);
 });
 
+test('sweetness: has a "very little" level; plain drinks start at "no sugar", others at normal, and the default can be changed per menu', async () => {
+  const app = await fresh();
+  await app.cat('coffee'); await app.pick('Americano');
+  const labels = app.$$('[data-act=sweet]').map((b) => b.textContent);
+  assert.deepEqual(labels, ['ไม่หวาน', 'หวานน้อยมาก', 'หวานน้อย', 'หวานปกติ', 'หวานมาก']);
+  const on = () => app.$$('[data-act=sweet].on').map((b) => b.textContent);
+  assert.deepEqual(on(), ['ไม่หวาน'], 'Americano starts at no sugar');
+  await app.click('[data-act=sweet][data-v=verylow]');
+  await app.save();
+  assert.match(app.rowText(0), /หวานน้อยมาก/);
+  await app.pick('Cappuccino');
+  assert.deepEqual(on(), ['หวานปกติ'], 'other drinks start at normal');
+  await app.click('[data-act=closesheet]');
+  // change Cappuccino's default in settings
+  await app.tab('settings');
+  const sel = app.$$('[data-in=mdsweet]').find((s) => s.getAttribute('aria-label') === 'หวานเริ่มต้น Cappuccino');
+  sel.value = 'less'; sel.dispatchEvent(new app.w.Event('change', { bubbles: true }));
+  await app.tab('record');
+  await app.cat('coffee'); await app.pick('Cappuccino');
+  assert.deepEqual(on(), ['หวานน้อย']);
+});
+
 test('cancelling an edit leaves the order untouched and gets out of edit mode', async () => {
   const app = await fresh();
   await app.cat('coffee'); await app.pick('Americano'); await app.save();

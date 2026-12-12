@@ -417,3 +417,5 @@ select.txt{font:inherit;color:inherit}
 .panel .savebar .btn{min-height:54px;font-size:17px;width:auto}
 .panel .savebar .btn.save{flex:2 1 0}
 .panel .savebar .btn.cancel{flex:1 1 0;background:var(--surface2);color:var(--ink);border:2px solid var(--line-strong);box-shadow:none}
+
+.dsl{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}

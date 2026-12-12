@@ -160,7 +160,7 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
-  if(isStaff()&&/^(mcat|mflag|mname|aname|aflag)$/.test(k))return;
+  if(isStaff()&&/^(mcat|mdsweet|mflag|mname|aname|aflag)$/.test(k))return;
   if(el.id==='avfile'&&el.files&&el.files[0]){uploadAvatar(el.files[0]);el.value='';return}
   if(el.id==='impfile'&&el.files&&el.files[0]){var file=el.files[0],fr=new FileReader();
     fr.onload=function(){try{var d=parseImport(String(fr.result||''));S.pendingImport={d:d,name:file.name,n:d.orders.length};render()}catch(err){S.pendingImport=null;toast('อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์สำรองของ Hampresso')}};
@@ -171,6 +171,7 @@ document.addEventListener('change',function(e){
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
   else if(k==='aname'){if(!el.value.trim()){el.value=AMAP[el.getAttribute('data-id')].name}}
   else if(k==='aflag'){AMAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('addons',el.getAttribute('data-id'));render()}
+  else if(k==='mdsweet'){var dm=MAP[el.getAttribute('data-id')];dm.ds=el.value==='normal'?null:el.value;cfgChanged('menu',dm.id)}
   else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged('menu',mm.id);render()}
   else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('menu',el.getAttribute('data-id'))}
 });

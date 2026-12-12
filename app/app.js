@@ -23,7 +23,7 @@ var HOL0={'2026-10-13':'วันนวมินทรมหาราช','2026-
  '2027-01-01':'วันขึ้นปีใหม่','2027-04-06':'วันจักรี','2027-04-13':'สงกรานต์','2027-04-14':'สงกรานต์','2027-04-15':'สงกรานต์','2027-05-01':'วันแรงงาน','2027-05-04':'วันฉัตรมงคล',
  '2027-06-03':'วันพระราชินี','2027-07-28':'วันเฉลิมฯ ร.10','2027-08-12':'วันแม่แห่งชาติ','2027-10-13':'วันนวมินทรมหาราช','2027-10-23':'วันปิยมหาราช','2027-12-05':'วันพ่อแห่งชาติ','2027-12-10':'วันรัฐธรรมนูญ','2027-12-31':'วันสิ้นปี'};
 var HOL=Object.assign({},HOL0);
-var SWEET={none:'ไม่หวาน',less:'หวานน้อย',normal:'หวานปกติ',more:'หวานมาก'};
+var SWEET={none:'ไม่หวาน',verylow:'หวานน้อยมาก',less:'หวานน้อย',normal:'หวานปกติ',more:'หวานมาก'};
 var CATS={coffee:'Coffee',tea:'Tea',non:'Non-Coffee',bakery:'Bakery'};
 var CATLIST=['coffee','tea','non','bakery'];
 function isBk(m){return !!m&&m.cat==='bakery'}
@@ -132,7 +132,7 @@ function buildDemo(){
 }
 var BAKERY0=[{id:'12926dcd-d3cd-5ef5-97e2-f3691a020843',name:'Brownie'},{id:'923061e0-bd72-57ce-9296-c3efaa33353b',name:'Soft Cookie'}];
 function bakeryItems(){return BAKERY0.map(function(b){return {id:b.id,cat:'bakery',name:b.name,hot:null,ice:null,rec:false,active:true,cost:null}})}
-function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}}).concat(bakeryItems())}
+function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null,ds:/^(Espresso|Americano|Latte|Pure Matcha|Matcha Latte)$/.test(r[1])?'none':null}}).concat(bakeryItems())}
 function ensureBakery(){
   if(S.bakeryDone)return;
   var have={};S.menu.forEach(function(m){have[m.id]=1});var add=bakeryItems().filter(function(b){return !have[b.id]});
@@ -364,7 +364,7 @@ function pushAll(){
   if(S.sync.role!=='admin'){ob.menu={};ob.addons={};ob.hol={}}
   else{
     var soft=function(table){return function(c){return rest('PATCH',table+'?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal')}};
-    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
+    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,default_sweet:m.ds||null,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
     p=pushCfg(p,'addons','addons','id',function(id){var a=AMAP[id];return a&&{id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(S.addons.indexOf(a)+1)*10,deleted_at:null}},soft('addons'));
     p=pushCfg(p,'hol','holidays','holiday_date',function(d){return HOL[d]!=null&&{holiday_date:d,name:HOL[d]}},function(c){return rest('DELETE','holidays?holiday_date=in.('+c.join(',')+')',undefined,'return=minimal')})}
   return p.then(function(){saveOutbox()})}
@@ -388,7 +388,7 @@ function pullConfig(first){
       local.forEach(function(l){if(!seen[l.id]&&dirty[l.id]&&dirty[l.id].k!=='del')out.push(l)});
       return out}
     if(r[0].length){   // an empty server means "not set up yet": keep what is here
-      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost}});
+      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost,ds:x.default_sweet||null}});
       S.addons=merge(S.addons,r[1],ob.addons,function(x){return {id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active}});
       var h={};r[2].forEach(function(x){if(!ob.hol[x.holiday_date])h[x.holiday_date]=x.name});
       Object.keys(ob.hol).forEach(function(d){if(ob.hol[d].k!=='del'&&HOL[d]!=null)h[d]=HOL[d]});
@@ -884,6 +884,7 @@ function viewSettings(){
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">')+
        '<input type="number" inputmode="numeric" min="0" data-in="mcost" data-id="'+m.id+'" value="'+(m.cost==null?'':m.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(m.name)+'">'+
        '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label>'+
+       (c==='bakery'?'':'<label class="dsl">หวานเริ่มต้น <select class="txt cat" data-in="mdsweet" data-id="'+m.id+'" aria-label="หวานเริ่มต้น '+esc(m.name)+'">'+Object.keys(SWEET).map(function(k){return '<option value="'+k+'"'+(k===(m.ds||'normal')?' selected':'')+'>'+SWEET[k]+'</option>'}).join('')+'</select></label>')+
        '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+CATLIST.map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
        '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>';
       return ro?lockHTML(h):h}).join('');
@@ -935,7 +936,7 @@ function toast(msg,label,act){
 }
 function newForm(id,b){var m=MAP[id];b=b||{};
   var temp=b.temp&&m[b.temp]!=null?b.temp:(m.ice!=null?'ice':'hot');
-  return {item:id,temp:temp,sweet:b.sweet||'normal',addons:(b.addons||[]).slice(),qty:b.qty||1,cust:b.cust||'',note:b.note||'',pay:b.pay||S.lastPay||'cash',disc:0,addBill:false,time:''}}
+  return {item:id,temp:temp,sweet:b.sweet||m.ds||'normal',addons:(b.addons||[]).slice(),qty:b.qty||1,cust:b.cust||'',note:b.note||'',pay:b.pay||S.lastPay||'cash',disc:0,addBill:false,time:''}}
 function setDay(d){S.workDate=d;F=null;S.sheet=false;render()}
 function parseImport(txt){
   var d=JSON.parse(txt);
@@ -1105,7 +1106,7 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute&&el.getAttribute('data-in');
-  if(isStaff()&&/^(mcat|mflag|mname|aname|aflag)$/.test(k))return;
+  if(isStaff()&&/^(mcat|mdsweet|mflag|mname|aname|aflag)$/.test(k))return;
   if(el.id==='avfile'&&el.files&&el.files[0]){uploadAvatar(el.files[0]);el.value='';return}
   if(el.id==='impfile'&&el.files&&el.files[0]){var file=el.files[0],fr=new FileReader();
     fr.onload=function(){try{var d=parseImport(String(fr.result||''));S.pendingImport={d:d,name:file.name,n:d.orders.length};render()}catch(err){S.pendingImport=null;toast('อ่านไฟล์ไม่ได้ ตรวจว่าเป็นไฟล์สำรองของ Hampresso')}};
@@ -1116,6 +1117,7 @@ document.addEventListener('change',function(e){
   else if(k==='mname'){if(!el.value.trim()){el.value=MAP[el.getAttribute('data-id')].name}}
   else if(k==='aname'){if(!el.value.trim()){el.value=AMAP[el.getAttribute('data-id')].name}}
   else if(k==='aflag'){AMAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('addons',el.getAttribute('data-id'));render()}
+  else if(k==='mdsweet'){var dm=MAP[el.getAttribute('data-id')];dm.ds=el.value==='normal'?null:el.value;cfgChanged('menu',dm.id)}
   else if(k==='mcat'){var mm=MAP[el.getAttribute('data-id')];mm.cat=el.value;if(el.value==='bakery'){if(mm.hot==null)mm.hot=mm.ice;mm.ice=null}cfgChanged('menu',mm.id);render()}
   else if(k==='mflag'){MAP[el.getAttribute('data-id')][el.getAttribute('data-f')]=el.checked;cfgChanged('menu',el.getAttribute('data-id'))}
 });

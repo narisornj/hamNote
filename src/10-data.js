@@ -66,7 +66,7 @@ function buildDemo(){
 }
 var BAKERY0=[{id:'12926dcd-d3cd-5ef5-97e2-f3691a020843',name:'Brownie'},{id:'923061e0-bd72-57ce-9296-c3efaa33353b',name:'Soft Cookie'}];
 function bakeryItems(){return BAKERY0.map(function(b){return {id:b.id,cat:'bakery',name:b.name,hot:null,ice:null,rec:false,active:true,cost:null}})}
-function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null}}).concat(bakeryItems())}
+function defaultMenu(){return MENU0.map(function(r,i){return {id:LEGACY['m'+(i+1)],cat:r[0],name:r[1],hot:r[2],ice:r[3],rec:!!r[4],active:true,cost:null,ds:/^(Espresso|Americano|Latte|Pure Matcha|Matcha Latte)$/.test(r[1])?'none':null}}).concat(bakeryItems())}
 function ensureBakery(){
   if(S.bakeryDone)return;
   var have={};S.menu.forEach(function(m){have[m.id]=1});var add=bakeryItems().filter(function(b){return !have[b.id]});

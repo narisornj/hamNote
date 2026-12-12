@@ -249,6 +249,7 @@ function viewSettings(){
        '<input type="number" inputmode="numeric" min="0" data-in="mprice" data-id="'+m.id+'" data-f="ice" value="'+(m.ice==null?'':m.ice)+'" placeholder="เย็น" aria-label="ราคาเย็น '+esc(m.name)+'">')+
        '<input type="number" inputmode="numeric" min="0" data-in="mcost" data-id="'+m.id+'" value="'+(m.cost==null?'':m.cost)+'" placeholder="ต้นทุน" aria-label="ต้นทุน '+esc(m.name)+'">'+
        '<span class="flags"><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="active"'+(m.active?' checked':'')+'>ขายอยู่</label><label class="sw"><input type="checkbox" data-in="mflag" data-id="'+m.id+'" data-f="rec"'+(m.rec?' checked':'')+'>แนะนำ</label>'+
+       (c==='bakery'?'':'<label class="dsl">หวานเริ่มต้น <select class="txt cat" data-in="mdsweet" data-id="'+m.id+'" aria-label="หวานเริ่มต้น '+esc(m.name)+'">'+Object.keys(SWEET).map(function(k){return '<option value="'+k+'"'+(k===(m.ds||'normal')?' selected':'')+'>'+SWEET[k]+'</option>'}).join('')+'</select></label>')+
        '<select class="txt cat" data-in="mcat" data-id="'+m.id+'" aria-label="หมวด '+esc(m.name)+'">'+CATLIST.map(function(k){return '<option value="'+k+'"'+(k===m.cat?' selected':'')+'>'+CATS[k]+'</option>'}).join('')+'</select>'+
        '<button class="btn ghost small" data-act="delmenu" data-id="'+m.id+'">'+(S.delAsk===m.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></span></div>';
       return ro?lockHTML(h):h}).join('');
@@ -300,7 +301,7 @@ function toast(msg,label,act){
 }
 function newForm(id,b){var m=MAP[id];b=b||{};
   var temp=b.temp&&m[b.temp]!=null?b.temp:(m.ice!=null?'ice':'hot');
-  return {item:id,temp:temp,sweet:b.sweet||'normal',addons:(b.addons||[]).slice(),qty:b.qty||1,cust:b.cust||'',note:b.note||'',pay:b.pay||S.lastPay||'cash',disc:0,addBill:false,time:''}}
+  return {item:id,temp:temp,sweet:b.sweet||m.ds||'normal',addons:(b.addons||[]).slice(),qty:b.qty||1,cust:b.cust||'',note:b.note||'',pay:b.pay||S.lastPay||'cash',disc:0,addBill:false,time:''}}
 function setDay(d){S.workDate=d;F=null;S.sheet=false;render()}
 function parseImport(txt){
   var d=JSON.parse(txt);

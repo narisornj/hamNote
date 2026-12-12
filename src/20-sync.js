@@ -157,7 +157,7 @@ function pushAll(){
   if(S.sync.role!=='admin'){ob.menu={};ob.addons={};ob.hol={}}
   else{
     var soft=function(table){return function(c){return rest('PATCH',table+'?id=in.('+c.join(',')+')',{deleted_at:new Date().toISOString()},'return=minimal')}};
-    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
+    p=pushCfg(p,'menu','menu_items','id',function(id){var m=MAP[id];return m&&{id:m.id,category:m.cat,name:m.name,price_hot:m.hot==null?null:m.hot,price_ice:m.ice==null?null:m.ice,recommended:!!m.rec,active:m.active!==false,cost:m.cost==null?null:m.cost,default_sweet:m.ds||null,sort:(S.menu.indexOf(m)+1)*10,deleted_at:null}},soft('menu_items'));
     p=pushCfg(p,'addons','addons','id',function(id){var a=AMAP[id];return a&&{id:a.id,name:a.name,price:a.price||0,cost:a.cost==null?null:a.cost,special:!!a.special,active:a.active!==false,sort:(S.addons.indexOf(a)+1)*10,deleted_at:null}},soft('addons'));
     p=pushCfg(p,'hol','holidays','holiday_date',function(d){return HOL[d]!=null&&{holiday_date:d,name:HOL[d]}},function(c){return rest('DELETE','holidays?holiday_date=in.('+c.join(',')+')',undefined,'return=minimal')})}
   return p.then(function(){saveOutbox()})}
@@ -181,7 +181,7 @@ function pullConfig(first){
       local.forEach(function(l){if(!seen[l.id]&&dirty[l.id]&&dirty[l.id].k!=='del')out.push(l)});
       return out}
     if(r[0].length){   // an empty server means "not set up yet": keep what is here
-      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost}});
+      S.menu=merge(S.menu,r[0],ob.menu,function(x){return {id:x.id,cat:x.category,name:x.name,hot:x.price_hot,ice:x.price_ice,rec:x.recommended,active:x.active,cost:x.cost,ds:x.default_sweet||null}});
       S.addons=merge(S.addons,r[1],ob.addons,function(x){return {id:x.id,name:x.name,price:x.price,cost:x.cost,special:x.special,active:x.active}});
       var h={};r[2].forEach(function(x){if(!ob.hol[x.holiday_date])h[x.holiday_date]=x.name});
       Object.keys(ob.hol).forEach(function(d){if(ob.hol[d].k!=='del'&&HOL[d]!=null)h[d]=HOL[d]});
