@@ -38,6 +38,7 @@ document.addEventListener('click',function(e){
   if(a==='repeat'){var src=S.orders.filter(function(o){return o.id===id})[0];
     if(src&&MAP[src.item]){F=newForm(src.item,{temp:src.temp,sweet:src.sweet,addons:src.addons,qty:src.qty,cust:src.cust,note:src.note,pay:src.pay});S.screen='record';S.sheet=true;render();window.scrollTo(0,0)}return}
   if(a==='closesheet'){S.sheet=false;render();return}
+  if(a==='canceledit'){F=null;S.sheet=false;render();toast('ยกเลิกการแก้ไขแล้ว');return}
   if(a==='temp'){F.temp=v;render();return}
   if(a==='sweet'){F.sweet=v;render();return}
   if(a==='addon'){var ix2=F.addons.indexOf(v);if(ix2>=0)F.addons.splice(ix2,1);else F.addons.push(v);render();return}

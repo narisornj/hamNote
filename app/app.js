@@ -693,7 +693,8 @@ function panelInner(){
    (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div></div>'+NOTE:NOTE+'</div>')+
    (billChip?'<div class="fld"><span class="lb">บิล</span><div class="chips">'+billChip+'</div></div>':'')+
    '<div class="sumrow"><span>รวมรายการนี้</span><b id="tot" class="num">'+baht(net(F))+'</b></div>'+
-   '<button class="btn save" data-act="save">'+(F.editId?'บันทึกการแก้ไข':F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button></div>';
+   (F.editId?'<div class="savebar"><button class="btn save" data-act="save">บันทึกการแก้ไข</button><button class="btn cancel" data-act="canceledit">ยกเลิก</button></div>':
+    '<button class="btn save" data-act="save">'+(F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button>')+'</div>';
 }
 function rowBtns(o){
   return '<button class="rbtn" data-act="edit" data-id="'+o.id+'" aria-label="แก้ไขรายการ" title="แก้ไขรายการ">'+ic('note')+'</button>'+
@@ -982,6 +983,7 @@ document.addEventListener('click',function(e){
   if(a==='repeat'){var src=S.orders.filter(function(o){return o.id===id})[0];
     if(src&&MAP[src.item]){F=newForm(src.item,{temp:src.temp,sweet:src.sweet,addons:src.addons,qty:src.qty,cust:src.cust,note:src.note,pay:src.pay});S.screen='record';S.sheet=true;render();window.scrollTo(0,0)}return}
   if(a==='closesheet'){S.sheet=false;render();return}
+  if(a==='canceledit'){F=null;S.sheet=false;render();toast('ยกเลิกการแก้ไขแล้ว');return}
   if(a==='temp'){F.temp=v;render();return}
   if(a==='sweet'){F.sweet=v;render();return}
   if(a==='addon'){var ix2=F.addons.indexOf(v);if(ix2>=0)F.addons.splice(ix2,1);else F.addons.push(v);render();return}

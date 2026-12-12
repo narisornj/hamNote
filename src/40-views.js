@@ -58,7 +58,8 @@ function panelInner(){
    (S.backfill||F.editId?'<div class="fld"><label for="ftime">เวลา (ถ้าจำได้)</label><input class="txt" id="ftime" data-in="ftime" type="time" value="'+esc(F.time)+'"></div></div>'+NOTE:NOTE+'</div>')+
    (billChip?'<div class="fld"><span class="lb">บิล</span><div class="chips">'+billChip+'</div></div>':'')+
    '<div class="sumrow"><span>รวมรายการนี้</span><b id="tot" class="num">'+baht(net(F))+'</b></div>'+
-   '<button class="btn save" data-act="save">'+(F.editId?'บันทึกการแก้ไข':F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button></div>';
+   (F.editId?'<div class="savebar"><button class="btn save" data-act="save">บันทึกการแก้ไข</button><button class="btn cancel" data-act="canceledit">ยกเลิก</button></div>':
+    '<button class="btn save" data-act="save">'+(F.addBill&&last?'บันทึกเข้าบิล '+billNo(last):'บันทึกออร์เดอร์ (บิล '+nextN+')')+'</button>')+'</div>';
 }
 function rowBtns(o){
   return '<button class="rbtn" data-act="edit" data-id="'+o.id+'" aria-label="แก้ไขรายการ" title="แก้ไขรายการ">'+ic('note')+'</button>'+

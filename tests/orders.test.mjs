@@ -18,6 +18,20 @@ test('adding an order lists it and counts the cup', async () => {
   assert.match(app.rowText(0), /Americano/);
 });
 
+test('cancelling an edit leaves the order untouched and gets out of edit mode', async () => {
+  const app = await fresh();
+  await app.cat('coffee'); await app.pick('Americano'); await app.save();
+  await app.click('[data-act=edit]');
+  const bar = app.$('.savebar');
+  assert.ok(bar && bar.querySelector('[data-act=save]') && bar.querySelector('[data-act=canceledit]'), 'save and cancel side by side');
+  await app.click('[data-act=qtyset][data-v="4"]');         // a change that must be thrown away
+  await app.click('[data-act=canceledit]');
+  assert.equal(app.rows().length, 1);
+  assert.match(app.rowText(0), /×1/);
+  assert.equal(app.$('.savebar'), null, 'no longer editing');
+  assert.equal(app.$('[data-act=save]'), null, 'form closed');
+});
+
 test('editing an order updates it in place (does not add a new one)', async () => {
   const app = await fresh();
   await app.cat('coffee'); await app.pick('Americano'); await app.save();

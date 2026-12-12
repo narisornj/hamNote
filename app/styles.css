@@ -412,3 +412,8 @@ select.txt{font:inherit;color:inherit}
 .custedit label{font-weight:600}
 .custedit .mrow2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .custedit .mrow2 .txt{flex:1 1 180px;min-width:0}
+
+.panel .savebar{display:flex;gap:10px}
+.panel .savebar .btn{min-height:54px;font-size:17px;width:auto}
+.panel .savebar .btn.save{flex:2 1 0}
+.panel .savebar .btn.cancel{flex:1 1 0;background:var(--surface2);color:var(--ink);border:2px solid var(--line-strong);box-shadow:none}
